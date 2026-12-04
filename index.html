@@ -1859,36 +1859,22 @@
                 return f;
             };
 
-            // 1. KADEME: Cloudflare Worker (birincil, en güncel kaynak)
+            // 1. KADEME: GitHub Actions'ın periyodik ürettiği JSON (ekeo.com.tr)
             try {
-                const response = await fetchYenidenDene("https://kasam-altin-api.sedonet23.workers.dev/");
+                const response = await fetchYenidenDene(VERI_JSON_URL + "?t=" + Date.now());
                 const data = await response.json();
                 canliFiyatlar = altiniIsle(data);
                 basarili = true;
-                kaynak = 'worker';
+                kaynak = 'json';
             } catch (error) {
-                console.error("Fiyat güncelleme hatası (worker):", error);
+                console.error("Fiyat güncelleme hatası:", error);
                 sonAltinHatasi = (error && error.name ? error.name + ": " : "") + (error && error.message ? error.message : String(error));
+                sonAltinHatasi += ` [genel test: ${await genelBaglantiTestiYap()}]`;
 
-                // 2. KADEME: Worker'a hiç ulaşılamazsa, GitHub Actions'ın periyodik
-                // ürettiği statik yedek JSON'u dene (Cloudflare'le hiçbir ilgisi yok).
-                try {
-                    const yedekResponse = await fetch(VERI_JSON_URL + "?t=" + Date.now());
-                    if (!yedekResponse.ok) throw new Error(`Yedek JSON hatası: ${yedekResponse.status}`);
-                    const yedekData = await yedekResponse.json();
-                    canliFiyatlar = altiniIsle(yedekData);
-                    basarili = true;
-                    kaynak = 'yedek';
-                } catch (yedekHata) {
-                    console.error("Fiyat güncelleme hatası (yedek JSON):", yedekHata);
-                    sonAltinHatasi += ` [yedek: ${yedekHata && yedekHata.message ? yedekHata.message : String(yedekHata)}]`;
-                    sonAltinHatasi += ` [genel test: ${await genelBaglantiTestiYap()}]`;
-
-                    // 3. KADEME: İkisi de başarısızsa, cihazdaki son bilinen değere düş.
-                    const yerelFiyatlar = localStorage.getItem("kasam_son_fiyatlar");
-                    if (yerelFiyatlar) {
-                        try { canliFiyatlar = JSON.parse(yerelFiyatlar); } catch (e) {}
-                    }
+                // 2. KADEME: Cihazdaki son bilinen değere düş.
+                const yerelFiyatlar = localStorage.getItem("kasam_son_fiyatlar");
+                if (yerelFiyatlar) {
+                    try { canliFiyatlar = JSON.parse(yerelFiyatlar); } catch (e) {}
                 }
             }
 
@@ -1905,7 +1891,7 @@
             const updateEl = document.getElementById("updateTime");
             if (updateEl) {
                 if (basarili) {
-                    updateEl.innerText = kaynak === 'yedek' ? `Yedek kaynak • ${zaman}` : `Canlı fiyat • ${zaman}`;
+                    updateEl.innerText = `Güncel fiyat • ${zaman}`;
                     updateEl.style.color = "var(--green)";
                 } else {
                     const sonZamanStr = localStorage.getItem("kasam_son_fiyat_zamani");
