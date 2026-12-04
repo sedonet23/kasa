@@ -1,17 +1,27 @@
 // Kasam — statik yedek veri üretici
-// Cloudflare Worker'larla (kasam-altin-api, kasam-piyasa) TAMAMEN AYNI mantıkla
-// altın + döviz + piyasa verisini çeker, veri/kasam-veri.json dosyasına yazar.
-// Bu dosya GitHub Actions tarafından periyodik çalıştırılır; uygulama, worker'lara
-// hiç ulaşamadığında bu dosyayı (raw.githubusercontent.com üzerinden) yedek olarak okur.
+// Altın + döviz + piyasa verisini çeker, veri/kasam-veri.json dosyasına yazar.
+// Bu dosya GitHub Actions tarafından periyodik çalıştırılır; uygulama altın fiyatlarını
+// bu dosyadan, döviz/piyasayı worker'a ulaşamazsa yine buradan okur.
 
 const fs = require('fs');
 const path = require('path');
+const { execFile } = require('child_process');
+const { promisify } = require('util');
 
 const sayi = (str) => {
     if (!str) return null;
     const n = parseFloat(String(str).replace(/\./g, '').replace(',', '.'));
     return isNaN(n) ? null : n;
 };
+
+const duzMetin = (html) => html
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 async function duzMetinAl(url, zamanAsimiMs, maxUzunluk) {
     const denetleyici = new AbortController();
@@ -25,14 +35,7 @@ async function duzMetinAl(url, zamanAsimiMs, maxUzunluk) {
         if (!r.ok) throw new Error(`HTTP ${r.status}: ${url}`);
         const buf = await r.arrayBuffer();
         const html = Buffer.from(buf).toString('utf-8');
-        let text = html
-            .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-            .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-            .replace(/<[^>]+>/g, ' ')
-            .replace(/&nbsp;/g, ' ')
-            .replace(/&amp;/g, '&')
-            .replace(/\s+/g, ' ')
-            .trim();
+        let text = duzMetin(html);
         if (maxUzunluk && text.length > maxUzunluk) text = text.slice(0, maxUzunluk);
         return text;
     } finally {
@@ -41,92 +44,57 @@ async function duzMetinAl(url, zamanAsimiMs, maxUzunluk) {
 }
 
 // ============================================================
-// ALTIN — Elazığ Kuyumcular Odası sayfasından
+// ALTIN — ekeo.com.tr
 // ============================================================
-async function altinWorkerdanGetir() {
-    const denetleyici = new AbortController();
-    const zamanlayici = setTimeout(() => denetleyici.abort(), 15000);
-    try {
-        const r = await fetch('https://kasam-altin-api.sedonet23.workers.dev/', { signal: denetleyici.signal });
-        if (!r.ok) throw new Error(`Worker HTTP ${r.status}`);
-        const data = await r.json();
-        if (data.hata) throw new Error(`Worker hata döndürdü: ${data.hata}`);
-        if (!(sayi(data.gram24s) > 0)) throw new Error('Worker geçersiz veri döndürdü');
-        return {
-            gram24a: sayi(data.gram24a), gram24s: sayi(data.gram24s),
-            gram22a: sayi(data.gram22a), gram22s: sayi(data.gram22s),
-            ceyreka: sayi(data.ceyreka), ceyreks: sayi(data.ceyreks),
-            yarima: sayi(data.yarima),   yarims: sayi(data.yarims),
-            ataa: sayi(data.ataa),        atas: sayi(data.atas),
-            beslia: sayi(data.beslia),   beslis: sayi(data.beslis),
-            ayar14s: sayi(data.ayar14s),
-            gram24_1g_a: sayi(data.gram24_1g_a), gram24_1g_s: sayi(data.gram24_1g_s),
-            altinKaynak: 'fiyat.ekeo.org.tr (kasam-altin-api worker üzerinden)'
-        };
-    } finally {
-        clearTimeout(zamanlayici);
+// Fiyatlar binlik noktalı yazılır (6.010, 206.750). "24", "22", "2026" gibi
+// ayar ve yıl sayıları bu kalıba uymadığı için fiyatla karışmaz.
+const FIYAT = '(?<![\\d.,])\\d{1,3}(?:\\.\\d{3})+(?:,\\d+)?(?![\\d.])';
+
+// Etiketten hemen sonra gelen "adet" kadar fiyatı döndürür. Etiket sayfada birden
+// fazla geçebileceği için geçerli (alış <= satış, birbirine yakın) ilk eşleşme alınır.
+function fiyatBul(metin, etiket, adet) {
+    const etiketRe = new RegExp(etiket, 'g');
+    let m;
+    while ((m = etiketRe.exec(metin)) !== null) {
+        const parca = metin.slice(m.index + m[0].length, m.index + m[0].length + 160);
+        const bulunan = [...parca.matchAll(new RegExp(FIYAT, 'g'))];
+        if (bulunan.length < adet || bulunan[0].index > 100) continue;
+        const f = bulunan.slice(0, adet).map(x => sayi(x[0]));
+        if (adet === 2 && !(f[0] <= f[1] && f[0] > f[1] * 0.8)) continue;
+        return f;
     }
+    throw new Error(`Fiyat bulunamadı: ${etiket} - sayfa yapısı değişmiş olabilir`);
 }
 
-async function altinDogrudanEkeodanGetir() {
-    const text = await duzMetinAl('https://fiyat.ekeo.org.tr/dashboard', 15000);
-
-    function numbersIn(segment) {
-        const matches = segment.match(/\d{1,3}(?:\.\d{3})*(?:,\d+)?/g) || [];
-        return matches.map(sayi);
-    }
-
-    const anchorIdx = text.indexOf('AYAR HAS');
-    if (anchorIdx === -1) {
-        throw new Error("'AYAR HAS' referans noktası bulunamadı - sayfa yapısı değişmiş olabilir");
-    }
-    let segment = text.slice(anchorIdx);
-
-    const labelsToStrip = [
-        '24 AYAR HAS', '22 AYAR', '14 AYAR', 'BEŞLİ',
-        'ATA LİRA', 'YARIM', 'ÇEYREK', '24 AYAR 1 GRAM'
-    ];
-    for (const lbl of labelsToStrip) segment = segment.split(lbl).join(' ');
-
-    const nums = numbersIn(segment);
-    if (nums.length < 15) {
-        throw new Error(`Beklenen sayıda fiyat bulunamadı (bulunan: ${nums.length}, beklenen: 15)`);
-    }
-
-    const gram24a = nums[0], gram24s = nums[1];
-    const gram22a = nums[2], gram22s = nums[3];
-    const ayar14s = nums[4];
-    const beslia = nums[5], beslis = nums[6];
-    const ataa = nums[7], atas = nums[8];
-    const yarima = nums[9], yarims = nums[10];
-    const ceyreka = nums[11], ceyreks = nums[12];
-    const gram24_1g_a = nums[13], gram24_1g_s = nums[14];
-
-    if (!gram24a || !gram24s) {
-        throw new Error('24 AYAR HAS fiyatı bulunamadı');
-    }
-
+function altinAyristir(metin) {
+    const t = metin.toLocaleUpperCase('tr-TR');
+    const [gram24a, gram24s] = fiyatBul(t, '24 AYAR', 2);
+    const [gram22a, gram22s] = fiyatBul(t, '22 AYAR', 2);
+    const [ayar14s] = fiyatBul(t, '14 AYAR', 1);
+    const [beslia, beslis] = fiyatBul(t, 'BEŞLİ', 2);
+    const [ataa, atas] = fiyatBul(t, 'TAM \\(ATA\\)', 2);
+    const [yarima, yarims] = fiyatBul(t, 'YARIM', 2);
+    const [ceyreka, ceyreks] = fiyatBul(t, 'ÇEYREK', 2);
+    const [gram24_1g_a, gram24_1g_s] = fiyatBul(t, 'GRAM ALTIN', 2);
     return {
-        gram24a, gram24s,
-        gram22a, gram22s,
-        ceyreka, ceyreks,
-        yarima, yarims,
-        ataa, atas,
-        beslia, beslis,
-        ayar14s,
-        gram24_1g_a, gram24_1g_s,
-
-        altinKaynak: 'fiyat.ekeo.org.tr'
+        gram24a, gram24s, gram22a, gram22s, ceyreka, ceyreks, yarima, yarims,
+        ataa, atas, beslia, beslis, ayar14s, gram24_1g_a, gram24_1g_s,
+        altinKaynak: 'ekeo.com.tr'
     };
 }
 
+// ekeo.com.tr fiyatları sayfa açıldıktan sonra JavaScript ile yüklüyor; düz fetch
+// yalnızca "Fiyatlar yükleniyor" görür. Bu yüzden sayfa başsız Chrome ile açılır
+// (GitHub'ın ubuntu-latest makinesinde hazır kuruludur).
+async function sayfayiTarayicidaAc(url) {
+    const { stdout } = await promisify(execFile)(process.env.CHROME_BIN || 'google-chrome', [
+        '--headless=new', '--disable-gpu', '--virtual-time-budget=20000', '--dump-dom', url
+    ], { timeout: 60000, maxBuffer: 20 * 1024 * 1024 });
+    return stdout;
+}
+
 async function altinGetir() {
-    try {
-        return await altinWorkerdanGetir();
-    } catch (workerHata) {
-        console.warn('Altın worker üzerinden alınamadı, doğrudan ekeo deneniyor:', workerHata.message);
-        return await altinDogrudanEkeodanGetir();
-    }
+    return altinAyristir(duzMetin(await sayfayiTarayicidaAc('https://ekeo.com.tr/')));
 }
 
 // ============================================================
