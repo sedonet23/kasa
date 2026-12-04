@@ -1,386 +1,387 @@
 {
-  "gram24a": 6000,
-  "gram24s": 6090,
-  "gram22a": 5450,
-  "gram22s": 6020,
-  "ceyreka": 9820,
-  "ceyreks": 10270,
-  "yarima": 19640,
-  "yarims": 20540,
-  "ataa": 40100,
-  "atas": 41300,
-  "beslia": 200500,
-  "beslis": 206500,
-  "ayar14s": 5070,
-  "gram24_1g_a": 6040,
-  "gram24_1g_s": 6340,
-  "altinKaynak": "ekeo.com.tr",
+  "altinKaynak": "api.ekeo.com.tr",
+  "gram24a": 6180,
+  "gram24s": 6270,
+  "gram22a": 5615,
+  "gram22s": 6200,
+  "ayar14s": 5250,
+  "beslia": 205250,
+  "beslis": 212750,
+  "ataa": 41050,
+  "atas": 42550,
+  "yarima": 20160,
+  "yarims": 21160,
+  "ceyreka": 10080,
+  "ceyreks": 10580,
+  "gram24_1g_a": 6190,
+  "gram24_1g_s": 6490,
+  "altinZamani": "2026-12-04T15:52:11.718Z",
   "dovizler": [
     {
       "kod": "USD",
-      "alis": 50.9923,
-      "satis": 51.0034,
-      "degisimYuzde": 0.23
-    },
-    {
-      "kod": "EUR",
-      "alis": 55.1474,
-      "satis": 55.162,
-      "degisimYuzde": -0.02
-    },
-    {
-      "kod": "GBP",
-      "alis": 66.0762,
-      "satis": 66.0863,
-      "degisimYuzde": -0.1
-    },
-    {
-      "kod": "CHF",
-      "alis": 59.822,
-      "satis": 59.8561,
-      "degisimYuzde": 0.27
-    },
-    {
-      "kod": "CAD",
-      "alis": 35.7164,
-      "satis": 35.7317,
+      "alis": 50.9798,
+      "satis": 50.9918,
       "degisimYuzde": 0.21
     },
     {
+      "kod": "EUR",
+      "alis": 55.3091,
+      "satis": 55.319,
+      "degisimYuzde": 0.27
+    },
+    {
+      "kod": "GBP",
+      "alis": 66.3359,
+      "satis": 66.3442,
+      "degisimYuzde": 0.29
+    },
+    {
+      "kod": "CHF",
+      "alis": 59.9058,
+      "satis": 59.941,
+      "degisimYuzde": 0.41
+    },
+    {
+      "kod": "CAD",
+      "alis": 35.8632,
+      "satis": 35.882,
+      "degisimYuzde": 0.63
+    },
+    {
       "kod": "RUB",
-      "alis": 0.6141,
-      "satis": 0.6143,
-      "degisimYuzde": -0.29
+      "alis": 0.6111,
+      "satis": 0.6137,
+      "degisimYuzde": -0.58
     },
     {
       "kod": "AED",
-      "alis": 13.8808,
-      "satis": 13.8925,
-      "degisimYuzde": 0.25
+      "alis": 13.8772,
+      "satis": 13.8889,
+      "degisimYuzde": 0.22
     },
     {
       "kod": "AUD",
-      "alis": 33.5682,
-      "satis": 33.5908,
-      "degisimYuzde": -0.35
+      "alis": 33.5955,
+      "satis": 33.6139,
+      "degisimYuzde": -0.27
     },
     {
       "kod": "DKK",
-      "alis": 7.3721,
-      "satis": 7.3757,
-      "degisimYuzde": 0.17
+      "alis": 7.3921,
+      "satis": 7.3972,
+      "degisimYuzde": 0.45
     },
     {
       "kod": "SEK",
-      "alis": 4.9048,
-      "satis": 4.9096,
-      "degisimYuzde": -0.12
+      "alis": 4.9205,
+      "satis": 4.9238,
+      "degisimYuzde": 0.19
     },
     {
       "kod": "NOK",
-      "alis": 5.1502,
-      "satis": 5.1529,
-      "degisimYuzde": -0.11
+      "alis": 5.1351,
+      "satis": 5.1397,
+      "degisimYuzde": -0.39
     },
     {
       "kod": "JPY",
-      "alis": 0.3169,
-      "satis": 0.3177,
-      "degisimYuzde": 0.03
+      "alis": 0.3176,
+      "satis": 0.3184,
+      "degisimYuzde": 0.25
     },
     {
       "kod": "KWD",
-      "alis": 163.6756,
-      "satis": 164.2662,
+      "alis": 163.6982,
+      "satis": 164.2525,
       "degisimYuzde": 0.23
     },
     {
       "kod": "ZAR",
-      "alis": 2.9086,
-      "satis": 2.9108,
-      "degisimYuzde": -0.57
+      "alis": 2.928,
+      "satis": 2.9301,
+      "degisimYuzde": 0.09
     },
     {
       "kod": "BHD",
-      "alis": 135.2366,
-      "satis": 135.266,
-      "degisimYuzde": 0.23
+      "alis": 135.0923,
+      "satis": 135.1241,
+      "degisimYuzde": 0.13
     },
     {
       "kod": "LYD",
-      "alis": 7.8631,
-      "satis": 7.8648,
-      "degisimYuzde": -0.08
+      "alis": 7.8687,
+      "satis": 7.8706,
+      "degisimYuzde": 0
     },
     {
       "kod": "SAR",
-      "alis": 13.5859,
-      "satis": 13.5893,
-      "degisimYuzde": 0.24
+      "alis": 13.5845,
+      "satis": 13.5888,
+      "degisimYuzde": 0.23
     },
     {
       "kod": "IQD",
       "alis": 0.0336,
       "satis": 0.0336,
-      "degisimYuzde": -0.03
+      "degisimYuzde": 0.1
     },
     {
       "kod": "ILS",
-      "alis": 15.511,
-      "satis": 15.5143,
-      "degisimYuzde": -0.75
+      "alis": 15.5024,
+      "satis": 15.5061,
+      "degisimYuzde": -0.81
     },
     {
       "kod": "MXN",
-      "alis": 2.5735,
-      "satis": 2.5741,
-      "degisimYuzde": -0.29
+      "alis": 2.5776,
+      "satis": 2.5782,
+      "degisimYuzde": -0.13
     },
     {
       "kod": "HUF",
-      "alis": 0.1488,
-      "satis": 0.1488,
-      "degisimYuzde": -0.07
+      "alis": 0.1495,
+      "satis": 0.1496,
+      "degisimYuzde": 0.44
     },
     {
       "kod": "NZD",
-      "alis": 27.4373,
-      "satis": 27.4433,
-      "degisimYuzde": 0.03
+      "alis": 27.4661,
+      "satis": 27.4725,
+      "degisimYuzde": 0.14
     },
     {
       "kod": "BRL",
-      "alis": 8.9972,
-      "satis": 8.9991,
-      "degisimYuzde": 0.27
+      "alis": 8.9673,
+      "satis": 8.9694,
+      "degisimYuzde": -0.06
     },
     {
       "kod": "IDR",
       "alis": 0.0028,
       "satis": 0.0028,
-      "degisimYuzde": 0.18
+      "degisimYuzde": 0.41
     },
     {
       "kod": "CZK",
-      "alis": 2.2635,
-      "satis": 2.264,
-      "degisimYuzde": 0.12
+      "alis": 2.2647,
+      "satis": 2.2652,
+      "degisimYuzde": 0.17
     },
     {
       "kod": "PLN",
-      "alis": 12.3981,
-      "satis": 12.4008,
-      "degisimYuzde": 0.05
+      "alis": 12.4202,
+      "satis": 12.4231,
+      "degisimYuzde": 0.23
     },
     {
       "kod": "RON",
-      "alis": 10.3071,
-      "satis": 10.3154,
-      "degisimYuzde": 0.16
+      "alis": 10.3242,
+      "satis": 10.3331,
+      "degisimYuzde": 0.33
     },
     {
       "kod": "CNY",
-      "alis": 7.6453,
-      "satis": 7.649,
-      "degisimYuzde": 0.1
+      "alis": 7.6477,
+      "satis": 7.6501,
+      "degisimYuzde": 0.13
     },
     {
       "kod": "ARS",
       "alis": 0.0315,
       "satis": 0.0315,
-      "degisimYuzde": 0.23
+      "degisimYuzde": 0.14
     },
     {
       "kod": "ALL",
-      "alis": 0.615,
-      "satis": 0.6152,
-      "degisimYuzde": 0.23
+      "alis": 0.6166,
+      "satis": 0.6168,
+      "degisimYuzde": 0.49
     },
     {
       "kod": "AZN",
-      "alis": 29.9955,
-      "satis": 30.002,
-      "degisimYuzde": 0.23
+      "alis": 29.9881,
+      "satis": 29.9952,
+      "degisimYuzde": 0.21
     },
     {
       "kod": "BAM",
-      "alis": 28.2318,
-      "satis": 28.238,
-      "degisimYuzde": -1
+      "alis": 28.1547,
+      "satis": 28.1614,
+      "degisimYuzde": -1.27
     },
     {
       "kod": "CLP",
-      "alis": 0.0495,
-      "satis": 0.0495,
-      "degisimYuzde": 0.23
+      "alis": 0.0492,
+      "satis": 0.0492,
+      "degisimYuzde": -0.39
     },
     {
       "kod": "COP",
       "alis": 0.0144,
       "satis": 0.0144,
-      "degisimYuzde": 0.21
+      "degisimYuzde": -0.06
     },
     {
       "kod": "CRC",
       "alis": 0.115,
       "satis": 0.115,
-      "degisimYuzde": 0.18
+      "degisimYuzde": 0.16
     },
     {
       "kod": "DZD",
-      "alis": 0.3675,
-      "satis": 0.3676,
-      "degisimYuzde": 0.2
-    },
-    {
-      "kod": "EGP",
-      "alis": 0.9461,
-      "satis": 0.9463,
-      "degisimYuzde": 0.13
-    },
-    {
-      "kod": "HKD",
-      "alis": 6.5083,
-      "satis": 6.5097,
-      "degisimYuzde": 0.21
-    },
-    {
-      "kod": "ISK",
-      "alis": 0.4022,
-      "satis": 0.4023,
+      "alis": 0.3674,
+      "satis": 0.3675,
       "degisimYuzde": 0.17
     },
     {
+      "kod": "EGP",
+      "alis": 0.9456,
+      "satis": 0.9459,
+      "degisimYuzde": 0.09
+    },
+    {
+      "kod": "HKD",
+      "alis": 6.507,
+      "satis": 6.5085,
+      "degisimYuzde": 0.19
+    },
+    {
+      "kod": "ISK",
+      "alis": 0.4031,
+      "satis": 0.4032,
+      "degisimYuzde": 0.39
+    },
+    {
       "kod": "KRW",
-      "alis": 0.0386,
-      "satis": 0.0386,
-      "degisimYuzde": -0.09
+      "alis": 0.0387,
+      "satis": 0.0387,
+      "degisimYuzde": 0.31
     },
     {
       "kod": "KZT",
-      "alis": 0.111,
-      "satis": 0.1111,
-      "degisimYuzde": -0.02
+      "alis": 0.1113,
+      "satis": 0.1113,
+      "degisimYuzde": 0.23
     },
     {
       "kod": "LBP",
       "alis": 0.0006,
       "satis": 0.0006,
-      "degisimYuzde": 0.04
+      "degisimYuzde": 0.16
     },
     {
       "kod": "LKR",
       "alis": 0.1532,
       "satis": 0.1532,
-      "degisimYuzde": 0.25
+      "degisimYuzde": 0.23
     },
     {
       "kod": "MAD",
-      "alis": 5.009,
-      "satis": 5.0101,
-      "degisimYuzde": 0.19
+      "alis": 5.0081,
+      "satis": 5.0093,
+      "degisimYuzde": 0.18
     },
     {
       "kod": "MDL",
-      "alis": 2.7546,
-      "satis": 2.7552,
-      "degisimYuzde": -0.1
+      "alis": 2.7528,
+      "satis": 2.7535,
+      "degisimYuzde": -0.16
     },
     {
       "kod": "MKD",
-      "alis": 0.896,
-      "satis": 0.8962,
-      "degisimYuzde": 0.23
+      "alis": 0.8969,
+      "satis": 0.8971,
+      "degisimYuzde": 0.33
     },
     {
       "kod": "MYR",
-      "alis": 12.1633,
-      "satis": 12.166,
-      "degisimYuzde": -0.33
+      "alis": 12.1749,
+      "satis": 12.1777,
+      "degisimYuzde": -0.24
     },
     {
       "kod": "OMR",
-      "alis": 132.6198,
-      "satis": 132.6486,
-      "degisimYuzde": 0.23
+      "alis": 132.5666,
+      "satis": 132.5978,
+      "degisimYuzde": 0.19
     },
     {
       "kod": "PEN",
-      "alis": 14.6026,
-      "satis": 14.6058,
-      "degisimYuzde": -0.23
+      "alis": 14.6074,
+      "satis": 14.6108,
+      "degisimYuzde": -0.19
     },
     {
       "kod": "PHP",
-      "alis": 0.7945,
-      "satis": 0.7947,
-      "degisimYuzde": 0.14
+      "alis": 0.7964,
+      "satis": 0.7966,
+      "degisimYuzde": 0.37
     },
     {
       "kod": "PKR",
-      "alis": 0.1784,
-      "satis": 0.1905,
-      "degisimYuzde": 0.16
+      "alis": 0.1786,
+      "satis": 0.1907,
+      "degisimYuzde": 0.33
     },
     {
       "kod": "QAR",
-      "alis": 13.4134,
-      "satis": 14.474,
-      "degisimYuzde": -0.1
+      "alis": 13.4652,
+      "satis": 14.535,
+      "degisimYuzde": 0.3
     },
     {
       "kod": "RSD",
-      "alis": 0.4685,
-      "satis": 0.4693,
-      "degisimYuzde": -0.02
+      "alis": 0.4692,
+      "satis": 0.4706,
+      "degisimYuzde": 0.19
     },
     {
       "kod": "SGD",
-      "alis": 39.3307,
-      "satis": 39.3393,
-      "degisimYuzde": 0.1
+      "alis": 39.3818,
+      "satis": 39.3911,
+      "degisimYuzde": 0.23
     },
     {
       "kod": "SYP",
-      "alis": 0.418,
-      "satis": 0.4181,
-      "degisimYuzde": 0.23
+      "alis": 0.4178,
+      "satis": 0.4179,
+      "degisimYuzde": 0.2
     },
     {
       "kod": "THB",
-      "alis": 1.4971,
-      "satis": 1.4975,
-      "degisimYuzde": -0.48
+      "alis": 1.5011,
+      "satis": 1.5014,
+      "degisimYuzde": -0.22
     },
     {
       "kod": "TWD",
-      "alis": 1.5438,
-      "satis": 1.5442,
-      "degisimYuzde": -0.07
+      "alis": 1.543,
+      "satis": 1.5433,
+      "degisimYuzde": -0.12
     },
     {
       "kod": "UAH",
-      "alis": 1.1267,
-      "satis": 1.127,
-      "degisimYuzde": 0.24
+      "alis": 1.131,
+      "satis": 1.1312,
+      "degisimYuzde": 0.61
     },
     {
       "kod": "UYU",
-      "alis": 1.2498,
-      "satis": 1.2501,
-      "degisimYuzde": 0.23
+      "alis": 1.2449,
+      "satis": 1.2452,
+      "degisimYuzde": -0.16
     },
     {
       "kod": "GEL",
-      "alis": 19.6881,
-      "satis": 19.6924,
-      "degisimYuzde": 0.62
+      "alis": 19.6833,
+      "satis": 19.688,
+      "degisimYuzde": 0.6
     },
     {
       "kod": "TND",
-      "alis": 16.6099,
-      "satis": 16.6135,
-      "degisimYuzde": -0.32
+      "alis": 16.6166,
+      "satis": 16.6205,
+      "degisimYuzde": -0.28
     },
     {
       "kod": "BGN",
@@ -390,15 +391,15 @@
     },
     {
       "kod": "VND",
-      "alis": 0.0019,
+      "alis": 0.002,
       "satis": 0.002,
-      "degisimYuzde": 1.05
+      "degisimYuzde": 1.37
     }
   ],
   "dovizKaynak": "kur.doviz.com",
-  "bist100": 10888.2,
-  "petrol": 92.59,
-  "ons": 3640.02,
+  "bist100": 10922.46,
+  "petrol": 90.52,
+  "ons": 3738.58,
   "piyasaKaynak": "www.doviz.com",
-  "guncellemeZamani": "2026-12-04T07:08:34.283Z"
+  "guncellemeZamani": "2026-12-04T15:52:48.213Z"
 }
