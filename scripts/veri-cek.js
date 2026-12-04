@@ -5,8 +5,6 @@
 
 const fs = require('fs');
 const path = require('path');
-const { execFile } = require('child_process');
-const { promisify } = require('util');
 
 const sayi = (str) => {
     if (!str) return null;
@@ -44,57 +42,15 @@ async function duzMetinAl(url, zamanAsimiMs, maxUzunluk) {
 }
 
 // ============================================================
-// ALTIN — ekeo.com.tr
+// ALTIN — kasam-altin-api worker (kaynağı api.ekeo.com.tr)
 // ============================================================
-// Fiyatlar binlik noktalı yazılır (6.010, 206.750). "24", "22", "2026" gibi
-// ayar ve yıl sayıları bu kalıba uymadığı için fiyatla karışmaz.
-const FIYAT = '(?<![\\d.,])\\d{1,3}(?:\\.\\d{3})+(?:,\\d+)?(?![\\d.])';
-
-// Etiketten hemen sonra gelen "adet" kadar fiyatı döndürür. Etiket sayfada birden
-// fazla geçebileceği için geçerli (alış <= satış, birbirine yakın) ilk eşleşme alınır.
-function fiyatBul(metin, etiket, adet) {
-    const etiketRe = new RegExp(etiket, 'g');
-    let m;
-    while ((m = etiketRe.exec(metin)) !== null) {
-        const parca = metin.slice(m.index + m[0].length, m.index + m[0].length + 160);
-        const bulunan = [...parca.matchAll(new RegExp(FIYAT, 'g'))];
-        if (bulunan.length < adet || bulunan[0].index > 100) continue;
-        const f = bulunan.slice(0, adet).map(x => sayi(x[0]));
-        if (adet === 2 && !(f[0] <= f[1] && f[0] > f[1] * 0.8)) continue;
-        return f;
-    }
-    throw new Error(`Fiyat bulunamadı: ${etiket} - sayfa yapısı değişmiş olabilir`);
-}
-
-function altinAyristir(metin) {
-    const t = metin.toLocaleUpperCase('tr-TR');
-    const [gram24a, gram24s] = fiyatBul(t, '24 AYAR', 2);
-    const [gram22a, gram22s] = fiyatBul(t, '22 AYAR', 2);
-    const [ayar14s] = fiyatBul(t, '14 AYAR', 1);
-    const [beslia, beslis] = fiyatBul(t, 'BEŞLİ', 2);
-    const [ataa, atas] = fiyatBul(t, 'TAM \\(ATA\\)', 2);
-    const [yarima, yarims] = fiyatBul(t, 'YARIM', 2);
-    const [ceyreka, ceyreks] = fiyatBul(t, 'ÇEYREK', 2);
-    const [gram24_1g_a, gram24_1g_s] = fiyatBul(t, 'GRAM ALTIN', 2);
-    return {
-        gram24a, gram24s, gram22a, gram22s, ceyreka, ceyreks, yarima, yarims,
-        ataa, atas, beslia, beslis, ayar14s, gram24_1g_a, gram24_1g_s,
-        altinKaynak: 'ekeo.com.tr'
-    };
-}
-
-// ekeo.com.tr fiyatları sayfa açıldıktan sonra JavaScript ile yüklüyor; düz fetch
-// yalnızca "Fiyatlar yükleniyor" görür. Bu yüzden sayfa başsız Chrome ile açılır
-// (GitHub'ın ubuntu-latest makinesinde hazır kuruludur).
-async function sayfayiTarayicidaAc(url) {
-    const { stdout } = await promisify(execFile)(process.env.CHROME_BIN || 'google-chrome', [
-        '--headless=new', '--disable-gpu', '--virtual-time-budget=20000', '--dump-dom', url
-    ], { timeout: 60000, maxBuffer: 20 * 1024 * 1024 });
-    return stdout;
-}
-
 async function altinGetir() {
-    return altinAyristir(duzMetin(await sayfayiTarayicidaAc('https://ekeo.com.tr/')));
+    const r = await fetch('https://kasam-altin-api.sedonet23.workers.dev/', { signal: AbortSignal.timeout(15000) });
+    const data = await r.json();
+    if (!r.ok || data.hata) throw new Error(`Worker hatası: ${data.hata || r.status}`);
+    if (!(data.gram24s > 0)) throw new Error('Worker geçersiz veri döndürdü');
+    const { guncellemeZamani, ...altin } = data;
+    return { ...altin, altinZamani: guncellemeZamani };
 }
 
 // ============================================================
