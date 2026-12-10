@@ -124,11 +124,28 @@ async function piyasaGetir() {
     return { bist100, petrol, ons, piyasaKaynak: 'www.doviz.com' };
 }
 
+// ============================================================
+// DİĞER KAYNAKLAR (bilgi amaçlı) — fiyat kaydedici Worker'ın kodu aynen kullanılır,
+// böylece ayrıştırma tek yerde durur. Worker'a ulaşılamazsa uygulama buradaki kopyayı gösterir.
+// ============================================================
+async function kaynaklarGetir() {
+    const kod = fs.readFileSync(path.join(__dirname, '..', 'worker', 'kasam-kaydedici.js'), 'utf8');
+    const worker = (await import('data:text/javascript;base64,' + Buffer.from(kod).toString('base64'))).default;
+    const yanit = await worker.fetch(new Request('https://yerel/kaynaklar'), {}, null);
+    if (!yanit.ok) throw new Error('kaynaklar: HTTP ' + yanit.status);
+    const veri = await yanit.json();
+    const dolu = veri.kaynaklar.filter(k => k.urunler.length).length;
+    console.log(`Diğer kaynaklar: ${dolu}/${veri.kaynaklar.length} kaynaktan fiyat alındı`);
+    veri.kaynaklar.filter(k => k.hata).forEach(k => console.log(`  ${k.ad}: ${k.hata}`));
+    if (!dolu) throw new Error('hiçbir kaynaktan fiyat alınamadı');
+    return veri;
+}
+
 async function calistir() {
     const sonuc = {};
 
-    const [altinSonuc, dovizSonuc, piyasaSonuc, gumusSonuc] = await Promise.allSettled([
-        altinGetir(), dovizGetir(), piyasaGetir(), gumusGetir()
+    const [altinSonuc, dovizSonuc, piyasaSonuc, gumusSonuc, kaynakSonuc] = await Promise.allSettled([
+        altinGetir(), dovizGetir(), piyasaGetir(), gumusGetir(), kaynaklarGetir()
     ]);
 
     if (altinSonuc.status === 'fulfilled') {
@@ -157,6 +174,13 @@ async function calistir() {
     } else {
         console.error('Gümüş hatası:', gumusSonuc.reason.message);
         sonuc.gumusHata = gumusSonuc.reason.message;
+    }
+
+    if (kaynakSonuc.status === 'fulfilled') {
+        sonuc.kaynaklar = kaynakSonuc.value;
+    } else {
+        console.error('Diğer kaynaklar hatası:', kaynakSonuc.reason.message);
+        sonuc.kaynaklarHata = kaynakSonuc.reason.message;
     }
 
     sonuc.guncellemeZamani = new Date().toISOString();

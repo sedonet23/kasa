@@ -368,7 +368,7 @@
 
         /* Piyasa paneli başlığı ve mini grafik */
         .panel-baslik { background: none; border: none; padding: 0; color: var(--text-color); font-size: 14px; font-weight: bold; cursor: pointer; font-family: inherit; display: flex; align-items: center; gap: 6px; }
-        #fiyatPaneliOk { color: var(--accent-color); width: 12px; display: inline-block; }
+        #fiyatPaneliOk, #kaynakPaneliOk { color: var(--accent-color); width: 12px; display: inline-block; }
         .fiyat-zamani { font-size: 11px; color: var(--text-muted); margin: -6px 0 10px; }
         .spark-col { margin-left: auto; align-items: flex-end !important; min-width: 62px; }
         .spark { width: 60px; height: 22px; display: block; overflow: visible; }
@@ -392,6 +392,14 @@
         .giris-baglanti { display: block; margin: 14px auto 0; background: none; border: none; color: var(--accent-color); font-size: 13px; cursor: pointer; font-family: inherit; }
         .giris-not { text-align: center; color: var(--text-muted); font-size: 11px; margin-top: 22px; line-height: 1.5; }
         .side-menu-hesap { padding: 4px 18px 6px; font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        /* Diğer fiyat kaynakları */
+        #kaynakKarti { margin-bottom: 16px; }
+        .kaynak-secim { max-width: 52%; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-bg); color: var(--text-color); font-size: 13px; font-family: inherit; }
+        .kaynak-not { font-size: 11px; color: var(--text-muted); margin-top: 10px; line-height: 1.45; }
+        .kaynak-bos { padding: 14px 4px; color: var(--text-muted); font-size: 13px; }
+        #kaynakListesi .price-row-name { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; }
+        #cikisModal { box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.6), 0 10px 25px rgba(0,0,0,0.3); }
 
         /* Uygulama içi güncelleme (Android) */
         .gnc-bilgi { font-size: 12px; color: var(--text-muted); margin: 4px 0 12px; }
@@ -631,6 +639,8 @@
         .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 8px; }
         .list-container { display: flex; flex-direction: column; gap: 10px; }
 
+        .list-item.kar { background: rgba(46, 204, 113, 0.13); border-color: rgba(46, 204, 113, 0.45); }
+        .list-item.zarar { background: rgba(255, 77, 77, 0.13); border-color: rgba(255, 77, 77, 0.45); }
         .list-item {
             background: var(--card-bg);
             border: 1px solid var(--border);
@@ -996,6 +1006,21 @@
         .hesap-sonuc-label { font-size: 12px; font-weight: 700; letter-spacing: 0.5px; color: var(--accent-color); margin-bottom: 6px; }
         .hesap-sonuc-deger { font-size: 30px; font-weight: 800; }
     </style>
+    <script>
+        // Android geri tuşu: dinleyici sayfa açılır açılmaz kurulur (geriTusuYonet aşağıda).
+        // Bir hata olursa da uygulama onaysız kapanmaz, sistemin onay kutusu çıkar.
+        (function () {
+            var App = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+            if (!App || !App.addListener) return;
+            App.addListener('backButton', function () {
+                try { geriTusuYonet(); }
+                catch (e) {
+                    console.error('Geri tuşu:', e);
+                    if (confirm("Kasam'dan çıkılsın mı?")) App.exitApp();
+                }
+            });
+        })();
+    </script>
 </head>
 <body>
     <!-- Giriş ekranı: her kullanıcı kendi hesabıyla, verileri kendine özel -->
@@ -1197,6 +1222,19 @@
                         </div>
                     </div>
 
+                </div>
+            </div>
+
+            <!-- Diğer fiyat kaynakları: yalnızca bilgi için, hesaplarda kullanılmaz -->
+            <div class="prices-container" id="kaynakKarti">
+                <div class="prices-header">
+                    <button class="panel-baslik" onclick="kaynakPaneliAcKapat()"><span id="kaynakPaneliOk">▸</span> 🏦 Diğer kaynaklar</button>
+                    <select id="kaynakSecimi" class="kaynak-secim" onchange="kaynakSec(this.value)" aria-label="Fiyat kaynağı"></select>
+                </div>
+                <div id="kaynakIcerik" style="display:none;">
+                    <div id="kaynakZamani" class="fiyat-zamani"></div>
+                    <div class="price-list" id="kaynakListesi"></div>
+                    <div class="kaynak-not">Bilgilendirme amaçlıdır; varlıkların uygulamanın kendi fiyatlarıyla hesaplanır. Veriler doviz.com'dan alınır, kuyumcunun fiyatı farklı olabilir.</div>
                 </div>
             </div>
 
@@ -1403,13 +1441,10 @@
             <div class="prices-container">
                 <div class="prices-header">
                     <div style="display: flex; align-items: center;">
-                        <span>💱 Döviz Kurları</span>
-                        <button class="btn-refresh" id="dovizRefreshBtn" onclick="dovizFiyatlariniYukle()">🔄 Güncelle</button>
+                        <span>📉 Piyasalar</span>
                     </div>
-                    <span id="dovizUpdateTime" style="color: var(--accent-color);">Yükleniyor...</span>
                 </div>
-
-                <div class="price-list" id="dovizListesiKapsayici">
+                <div class="price-list" id="piyasaListesiKapsayici">
                     <div style="padding: 14px 4px; color: var(--text-muted); font-size: 13px;">Yükleniyor...</div>
                 </div>
             </div>
@@ -1417,10 +1452,13 @@
             <div class="prices-container" style="margin-top: 14px;">
                 <div class="prices-header">
                     <div style="display: flex; align-items: center;">
-                        <span>📉 Piyasalar</span>
+                        <span>💱 Döviz Kurları</span>
+                        <button class="btn-refresh" id="dovizRefreshBtn" onclick="dovizFiyatlariniYukle()">🔄 Güncelle</button>
                     </div>
+                    <span id="dovizUpdateTime" style="color: var(--accent-color);">Yükleniyor...</span>
                 </div>
-                <div class="price-list" id="piyasaListesiKapsayici">
+
+                <div class="price-list" id="dovizListesiKapsayici">
                     <div style="padding: 14px 4px; color: var(--text-muted); font-size: 13px;">Yükleniyor...</div>
                 </div>
             </div>
@@ -1712,6 +1750,16 @@
         <div style="display:flex; gap:10px; margin-top: 14px;">
             <button class="btn" id="gncSonraBtn" onclick="guncellemeyiErtele()" style="flex:1;">Sonra</button>
             <button class="btn btn-active" id="gncGuncelleBtn" onclick="guncellemeyiKur()" style="flex:2; font-weight: bold;">⬇️ Güncelle</button>
+        </div>
+    </div>
+
+    <div id="cikisModal" class="modal" style="max-width: 320px; width: 86%; text-align: center;">
+        <div style="font-size: 30px; margin-bottom: 6px;">👋</div>
+        <h3 style="margin: 0 0 6px; font-size: 17px;">Kasam'dan çıkılsın mı?</h3>
+        <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">Uygulama kapanacak.</div>
+        <div style="display:flex; gap:10px;">
+            <button class="btn" onclick="document.getElementById('cikisModal').style.display='none'" style="flex:1;">Vazgeç</button>
+            <button class="btn btn-active" id="cikisEvetBtn" onclick="uygulamadanCik()" style="flex:1; font-weight: bold;">Çık</button>
         </div>
     </div>
 
@@ -2098,6 +2146,103 @@
         }
 
         // YAN MENÜ
+        // ===== DİĞER FİYAT KAYNAKLARI (yalnızca bilgi) =====
+        // Fiyat kaydedici Worker'ın /kaynaklar adresi doviz.com'daki kaynakları (Harem, Kapalıçarşı,
+        // bankalar...) verir. Ulaşılamazsa GitHub'daki veri dosyasındaki kopya (birkaç saat eski olabilir).
+        const KAYNAKLAR_ADRESI = 'https://kasam-kaydedici.sedonet23.workers.dev/kaynaklar';
+        // Sayfadaki ürün adı → uygulamadaki simge türü
+        const KAYNAK_URUN_TURU = { 'Gram Altın': 'gram24', 'Çeyrek Altın': 'ceyrek', 'Eski Çeyrek Altın': 'ceyrek', 'Yarım Altın': 'yarim', 'Eski Yarım Altın': 'yarim',
+            'Tam Altın': 'ata', 'Eski Tam Altın': 'ata', 'Ata Altın': 'ata', 'Eski Ata Altın': 'ata', '22 Ayar Bilezik': 'gram22', '14 Ayar Bilezik': 'gram22', 'Gram Gümüş': 'gumus' };
+        let kaynakVerisi = null;
+        let kaynakYukleniyor = null;
+        try { kaynakVerisi = JSON.parse(localStorage.getItem('kasam_kaynaklar') || 'null'); } catch (e) {}
+
+        function seciliKaynak() { return localStorage.getItem('kasam_bilgi_kaynagi') || 'harem'; }
+        function kaynakPaneliAcikMi() { return localStorage.getItem('kasam_kaynak_paneli_acik') === '1'; }
+        function kaynakPaneliAcKapat(durum) {
+            const acik = durum !== undefined ? !!durum : !kaynakPaneliAcikMi();
+            try { localStorage.setItem('kasam_kaynak_paneli_acik', acik ? '1' : ''); } catch (e) {}
+            document.getElementById('kaynakIcerik').style.display = acik ? 'block' : 'none';
+            document.getElementById('kaynakPaneliOk').innerText = acik ? '▾' : '▸';
+            if (acik) kaynaklariYukle();
+        }
+        function kaynakSec(id) {
+            try { localStorage.setItem('kasam_bilgi_kaynagi', id); } catch (e) {}
+            kaynakPaneliAcKapat(true);
+            kaynakListesiniCiz();
+        }
+        async function kaynaklariYukle(zorla) {
+            // Aynı veri 2 dakikadan yeniyse tekrar istenmez
+            if (!zorla && kaynakVerisi && Date.now() - new Date(kaynakVerisi.alindi || 0).getTime() < 120000) { kaynakListesiniCiz(); return; }
+            if (kaynakYukleniyor) return kaynakYukleniyor;
+            kaynakYukleniyor = (async () => {
+                let veri = null;
+                try {
+                    const r = await fetchYenidenDene(KAYNAKLAR_ADRESI);
+                    const d = await r.json();
+                    if (d && Array.isArray(d.kaynaklar) && d.kaynaklar.some(k => k.urunler && k.urunler.length)) veri = d;
+                } catch (e) { console.warn('Kaynaklar (worker) alınamadı:', e); }
+                if (!veri) {
+                    try {
+                        const r = await fetch(VERI_JSON_URL + '?t=' + Date.now(), { cache: 'no-store' });
+                        const d = await r.json();
+                        if (d && d.kaynaklar && Array.isArray(d.kaynaklar.kaynaklar)) veri = d.kaynaklar;
+                    } catch (e) { console.warn('Kaynaklar (yedek) alınamadı:', e); }
+                }
+                if (veri) {
+                    veri.alindi = new Date().toISOString();
+                    kaynakVerisi = veri;
+                    try { localStorage.setItem('kasam_kaynaklar', JSON.stringify(veri)); } catch (e) {}
+                }
+                kaynakListesiniCiz();
+            })();
+            try { await kaynakYukleniyor; } finally { kaynakYukleniyor = null; }
+        }
+        function kaynakSecenekleriniCiz() {
+            const secim = document.getElementById('kaynakSecimi');
+            const kaynaklar = (kaynakVerisi && kaynakVerisi.kaynaklar || []).filter(k => k.urunler && k.urunler.length);
+            const sec = seciliKaynak();
+            const grup = (tur, baslik) => {
+                const liste = kaynaklar.filter(k => k.tur === tur);
+                return liste.length ? `<optgroup label="${baslik}">` + liste.map(k => `<option value="${esc(k.id)}" ${k.id === sec ? 'selected' : ''}>${esc(k.ad)}</option>`).join('') + '</optgroup>' : '';
+            };
+            secim.innerHTML = kaynaklar.length
+                ? grup('piyasa', 'Kuyumcu / piyasa') + grup('banka', 'Bankalar (gram altın)')
+                : '<option>Harem</option>';
+        }
+        function kaynakListesiniCiz() {
+            kaynakSecenekleriniCiz();
+            const liste = document.getElementById('kaynakListesi');
+            const zamanEl = document.getElementById('kaynakZamani');
+            const kaynaklar = kaynakVerisi && kaynakVerisi.kaynaklar || [];
+            const k = kaynaklar.find(x => x.id === seciliKaynak() && x.urunler.length) || kaynaklar.find(x => x.urunler && x.urunler.length);
+            if (!k) {
+                zamanEl.innerText = '';
+                liste.innerHTML = `<div class="kaynak-bos">${kaynakYukleniyor ? 'Yükleniyor…' : 'Kaynak fiyatları şu an alınamadı. Biraz sonra tekrar dene.'}</div>`;
+                return;
+            }
+            const zaman = kaynakVerisi.zaman ? new Date(kaynakVerisi.zaman) : null;
+            const eski = zaman && Date.now() - zaman.getTime() > 30 * 60000;
+            zamanEl.innerText = k.ad + (zaman ? ' • ' + (eski ? zaman.toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : saatMetni(zaman)) : '');
+            const sayi = (u, v) => (u.ad === 'Ons Altın' ? '$' : '₺') + v.toLocaleString('tr-TR', { minimumFractionDigits: v < 1000 ? 2 : 0, maximumFractionDigits: v < 1000 ? 2 : 0 });
+            liste.innerHTML = k.urunler.map(u => {
+                const tur = KAYNAK_URUN_TURU[u.ad];
+                const ikon = tur ? turIkonu(tur) : `<svg width="38" height="38" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#e8920f"/><text x="20" y="24" text-anchor="middle" font-size="10" font-weight="bold" fill="#1d1503">${u.ad === 'Ons Altın' ? 'Au' : '◆'}</text></svg>`;
+                const degisim = typeof u.degisim === 'number' && Math.abs(u.degisim) >= 0.005
+                    ? `<div class="price-change ${u.degisim > 0 ? 'yukseldi' : 'dustu'}">${u.degisim > 0 ? '▲' : '▼'} ${yuzdeMetni(Math.abs(u.degisim), 2)}</div>` : '';
+                return `
+                    <div class="price-row" style="cursor: default;">
+                        <div class="price-row-icon">${ikon}</div>
+                        <div class="price-row-name" title="${esc(u.ad)}">${esc(u.ad === 'Gram Gümüş' ? 'Gümüş' : u.ad.replace(' Altın', '').replace(' Ayar ', 'A '))}</div>
+                        <div class="price-row-cols">
+                            <div class="price-col-item"><div class="price-col-label">Alış</div><div class="price-col-buy">${sayi(u, u.alis)}</div></div>
+                            <div class="price-col-item"><div class="price-col-label">Satış</div><div class="price-col-sell">${sayi(u, u.satis)}</div></div>
+                            <div class="price-col-item spark-col">${degisim}</div>
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
         // ===== UYGULAMA İÇİ GÜNCELLEME (Android) =====
         // Android derlemesi (build-apk.yml) bu sayıyı derleme numarasıyla değiştirir; web'de 0 kalır.
         const KASAM_APK_SURUMU = 0;
@@ -3477,10 +3622,12 @@
 
                 // Satırda yalnızca isim, miktar, alış fiyatı, değer ve kâr; düzenle/sat/sil
                 // satıra dokununca açılan ayrıntı penceresinde.
-                let deger, alt;
+                let deger, alt, durumSinifi = '';
                 if (islem === "alis") {
                     const anlikDeger = item.amount * guncelAlisFiyati;
                     const karZarar = anlikDeger - item.cost;
+                    // Kârdaki satır yeşil, zarardaki kırmızı dolgulu (fiyat yoksa ya da satışsa düz)
+                    if (guncelAlisFiyati > 0 && Math.round(karZarar) !== 0) durumSinifi = karZarar > 0 ? ' kar' : ' zarar';
                     const karYuzde = item.cost > 0 ? (karZarar / item.cost) * 100 : 0;
                     const renk = karZarar >= 0 ? "var(--green)" : "var(--red)";
                     deger = guncelAlisFiyati > 0 ? anlikDeger : item.cost;
@@ -3495,7 +3642,7 @@
                 const notMetni = item.note && item.note !== 'Genel' ? ` &bull; ${esc(item.note)}` : '';
 
                 const itemHtml = `
-                    <div class="list-item" onclick="detayGoster(${index})" style="cursor:pointer;">
+                    <div class="list-item${durumSinifi}" onclick="detayGoster(${index})" style="cursor:pointer;">
                         <div class="item-left" style="min-width:0;">
                             <div class="item-icon" style="background:transparent; width:36px; height:36px; flex-shrink:0;">${turIkonu(item.type)}</div>
                             <div style="min-width:0;">
@@ -7014,6 +7161,9 @@
             });
             setInterval(canliFiyatlariYukle, 120000);
             setTimeout(() => guncellemeDenetle(false), 4000);
+            kaynakListesiniCiz();
+            if (kaynakPaneliAcikMi()) kaynakPaneliAcKapat(true);
+            setInterval(() => { if (kaynakPaneliAcikMi() && !document.hidden) kaynaklariYukle(); }, 120000);
         }
         async function varlikGecmisiniSil(zaman) {
             if (!confirm("Bu geçmiş kaydını silmek istediğinize emin misiniz?")) return;
@@ -7030,7 +7180,7 @@
         // sekmeye dön, en sonda çıkış onayı iste.
         // =========================================================
         function acikModalVarMi() {
-            const modalIdleri = ['addModal', 'alarmModal', 'detayModal', 'hedefModal', 'priceConfigModal', 'paylasGorselModal', 'guncellemeModal'];
+            const modalIdleri = ['cikisModal', 'addModal', 'alarmModal', 'detayModal', 'hedefModal', 'priceConfigModal', 'paylasGorselModal', 'guncellemeModal'];
             for (const id of modalIdleri) {
                 const el = document.getElementById(id);
                 if (el && getComputedStyle(el).display === 'block') {
@@ -7054,10 +7204,12 @@
         }
 
         function cikisOnayiGoster() {
-            if (confirm('Kasam\'dan çıkmak istediğinize emin misiniz?')) {
-                if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
-                    window.Capacitor.Plugins.App.exitApp();
-                }
+            document.getElementById('cikisModal').style.display = 'block';
+        }
+        function uygulamadanCik() {
+            document.getElementById('cikisModal').style.display = 'none';
+            if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
+                window.Capacitor.Plugins.App.exitApp();
             }
         }
 
@@ -7080,9 +7232,6 @@
             cikisOnayiGoster();
         }
 
-        if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
-            window.Capacitor.Plugins.App.addListener('backButton', geriTusuYonet);
-        }
 
         // =========================================================
         // AŞAĞI ÇEKİNCE YENİLEME (Pull to refresh)

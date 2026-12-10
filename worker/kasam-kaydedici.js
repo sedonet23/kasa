@@ -21,6 +21,8 @@
 //       çalışmada kendisi açar. (Firebase → Authentication → E-posta/Şifre açık olmalı.)
 //   4. Deneme: https://kasam-kaydedici.<hesap>.workers.dev adresini açınca bir kez çalışır
 //      ve sonucu gösterir.
+//   5. https://kasam-kaydedici.<hesap>.workers.dev/kaynaklar adresi diğer kaynakların
+//      (Harem, Kapalıçarşı, bankalar...) fiyatlarını verir; uygulamada yalnızca bilgi içindir.
 
 const PROJE = 'kasa-9ed57';
 const API_ANAHTARI = 'AIzaSyCOKlF_wG8VMqTYrh8uxJz9npbZy6qgt2c';
@@ -94,6 +96,110 @@ async function gumusGetir() {
     const gumusa = metinSayi(m[1]), gumuss = metinSayi(m[2]);
     if (!(gumusa > 0) || !(gumuss > 0) || gumusa > gumuss * 1.5) throw new Error('Gümüş: geçersiz değer');
     return { gumusa, gumuss, kaynak };
+}
+
+// ----- Bilgi amaçlı diğer fiyat kaynakları (/kaynaklar adresi) -----
+// Uygulamadaki "Diğer kaynaklar" kartı buradan beslenir; varlık hesaplarında kullanılmaz.
+// doviz.com'da her piyasa kaynağının tüm ürünleri bir sayfada, bankaların gram altın fiyatları
+// ise tek bir karşılaştırma tablosunda.
+const KAYNAK_SITESI = 'https://altin.doviz.com';
+const PIYASA_KAYNAKLARI = [
+    { id: 'serbest', ad: 'Serbest Piyasa', yol: '/' },
+    { id: 'kapalicarsi', ad: 'Kapalıçarşı', yol: '/kapalicarsi' },
+    { id: 'harem', ad: 'Harem', yol: '/harem' },
+    { id: 'altinkaynak', ad: 'Altınkaynak', yol: '/altinkaynak' },
+    { id: 'odaci', ad: 'Odacı', yol: '/odaci' },
+    { id: 'venus', ad: 'Venüs', yol: '/venus' }
+];
+// Sayfadaki ürün adları (bu sırayla gösterilir); dışındakiler (USD/KG gibi) alınmaz
+const KAYNAK_URUNLERI = ['Gram Altın', 'Çeyrek Altın', 'Eski Çeyrek Altın', 'Yarım Altın', 'Eski Yarım Altın',
+    'Tam Altın', 'Eski Tam Altın', 'Ata Altın', 'Eski Ata Altın', '22 Ayar Bilezik', '14 Ayar Bilezik',
+    'Gremse Altın', 'Eski Gremse Altın', 'Gram Gümüş', 'Ons Altın'];
+const SAYI = '(-?[\\d.]{1,9},\\d{2,4})';
+
+async function sayfaGetir(url) {
+    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0', 'Accept': 'text/html' }, signal: AbortSignal.timeout(12000) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.text();
+}
+// Tablo satırları ayrı ayrı düz metne çevrilir: "Gram Altın 02:05 6.250,91 6.375,98 %-0,57"
+function tabloSatirlari(html) {
+    return String(html).split(/<tr\b[^>]*>/i).slice(1).map(p => duzMetin(p.split(/<\/tr>/i)[0]).trim());
+}
+function piyasaUrunleri(html) {
+    const bulunan = {};
+    const satirKalibi = new RegExp('^(.+?)\\s+(?:\\d{1,2}:\\d{2}\\s+)?' + SAYI + '\\s+' + SAYI + '\\s+%\\s*(-?[\\d.,]+)');
+    for (const satir of tabloSatirlari(html)) {
+        const m = satir.match(satirKalibi);
+        if (!m) continue;
+        const ad = m[1].replace(/\s+\d{1,2}:\d{2}$/, '').trim();
+        if (KAYNAK_URUNLERI.includes(ad) && !bulunan[ad]) bulunan[ad] = { alis: metinSayi(m[2]), satis: metinSayi(m[3]), degisim: metinSayi(m[4]) };
+    }
+    // Tablo satırları ayrılamazsa (sayfa düzeni değişirse) bütün metinde ada göre aranır
+    if (!Object.keys(bulunan).length) {
+        const metin = duzMetin(html);
+        for (const ad of KAYNAK_URUNLERI) {
+            const m = metin.match(new RegExp('(?<!Eski )' + ad + '\\s+(?:\\d{1,2}:\\d{2}\\s+)?' + SAYI + '\\s+' + SAYI + '\\s+%\\s*(-?[\\d.,]+)'));
+            if (m) bulunan[ad] = { alis: metinSayi(m[1]), satis: metinSayi(m[2]), degisim: metinSayi(m[3]) };
+        }
+    }
+    return KAYNAK_URUNLERI.filter(ad => bulunan[ad] && bulunan[ad].alis > 0 && bulunan[ad].satis > 0).map(ad => Object.assign({ ad }, bulunan[ad]));
+}
+// Banka tablosu: "Akbank 6.055,21 6.295,95 240,74 %3,98" (alış, satış, makas, makas %)
+function bankaGramFiyatlari(html) {
+    const kalip = new RegExp('^(.{2,40}?)\\s+' + SAYI + '\\s+' + SAYI + '\\s+' + SAYI + '\\s+%\\s*[\\d.,]+$');
+    const sonuc = [];
+    for (const satir of tabloSatirlari(html)) {
+        const m = satir.match(kalip);
+        if (!m) continue;
+        const alis = metinSayi(m[2]), satis = metinSayi(m[3]);
+        if (alis > 0 && satis >= alis && !sonuc.some(b => b.ad === m[1])) sonuc.push({ ad: m[1].trim(), alis, satis });
+    }
+    return sonuc;
+}
+function kaynakKimligi(ad) {
+    return ad.toLocaleLowerCase('tr-TR').replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+async function kaynaklariGetir() {
+    const sayfalar = await Promise.allSettled(
+        PIYASA_KAYNAKLARI.map(k => sayfaGetir(KAYNAK_SITESI + k.yol)).concat([sayfaGetir(KAYNAK_SITESI + '/gram-altin')])
+    );
+    const kaynaklar = PIYASA_KAYNAKLARI.map((k, i) => {
+        const s = sayfalar[i];
+        const urunler = s.status === 'fulfilled' ? piyasaUrunleri(s.value) : [];
+        return { id: k.id, ad: k.ad, tur: 'piyasa', urunler, hata: urunler.length ? undefined : (s.status === 'rejected' ? String(s.reason && s.reason.message || s.reason) : 'fiyat bulunamadı') };
+    });
+    const banka = sayfalar[sayfalar.length - 1];
+    if (banka.status === 'fulfilled') {
+        // Piyasa kaynaklarıyla aynı adı taşıyanlar (Harem, Kapalıçarşı...) zaten yukarıda var
+        const piyasaAdlari = PIYASA_KAYNAKLARI.map(k => k.ad);
+        bankaGramFiyatlari(banka.value).filter(b => !piyasaAdlari.includes(b.ad)).forEach(b => {
+            kaynaklar.push({ id: 'banka-' + kaynakKimligi(b.ad), ad: b.ad, tur: 'banka', urunler: [{ ad: 'Gram Altın', alis: b.alis, satis: b.satis }] });
+        });
+    }
+    return { zaman: new Date().toISOString(), site: 'doviz.com', kaynaklar };
+}
+async function kaynaklarYaniti(request, ctx) {
+    const onbellek = typeof caches !== 'undefined' ? caches.default : null;
+    const anahtar = new Request(new URL('/kaynaklar', request.url).toString(), { method: 'GET' });
+    if (onbellek) {
+        const eski = await onbellek.match(anahtar);
+        if (eski) return eski;
+    }
+    const veri = await kaynaklariGetir();
+    const yanit = new Response(JSON.stringify(veri), {
+        headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Access-Control-Allow-Origin': '*',
+            // En fazla 2 dakikada bir doviz.com'a gidilir
+            'Cache-Control': 'public, max-age=120'
+        }
+    });
+    if (onbellek && veri.kaynaklar.some(k => k.urunler.length)) {
+        const p = onbellek.put(anahtar, yanit.clone());
+        if (ctx && ctx.waitUntil) ctx.waitUntil(p); else await p;
+    }
+    return yanit;
 }
 
 // ----- Firestore REST -----
@@ -267,8 +373,15 @@ export default {
     async scheduled(event, env, ctx) {
         ctx.waitUntil(calistir(env));
     },
-    // Adresi tarayıcıda açınca bir kez çalışır ve sonucu gösterir (kurulumu denemek için)
-    async fetch(request, env) {
+    // /kaynaklar: diğer kaynakların fiyatları (uygulamadaki bilgi kartı için)
+    // Diğer adresler: kaydedici bir kez çalışır ve sonucu gösterir (kurulumu denemek için)
+    async fetch(request, env, ctx) {
+        if (new URL(request.url).pathname.replace(/\/+$/, '') === '/kaynaklar') {
+            try { return await kaynaklarYaniti(request, ctx); }
+            catch (e) {
+                return new Response(JSON.stringify({ hata: e.message }), { status: 502, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' } });
+            }
+        }
         let sonuc;
         try { sonuc = await calistir(env); } catch (e) { sonuc = { kaydedildi: false, hata: e.message }; }
         return new Response(JSON.stringify(sonuc, null, 2), {
