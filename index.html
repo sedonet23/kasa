@@ -4224,15 +4224,33 @@
             return String(metin).replace(/[çğıöşüÇĞİÖŞÜ]/g, h => harita[h]).replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
         }
 
-        function dosyaVer(blob, ad) {
-            // Uygulama içi (Capacitor) görünümde indirme çalışmayabilir; orada paylaşım menüsü açılır
+        function blobBase64(blob) {
+            return new Promise((coz, red) => {
+                const r = new FileReader();
+                r.onload = () => coz(String(r.result).split(',')[1]);
+                r.onerror = red;
+                r.readAsDataURL(blob);
+            });
+        }
+        // Android uygulamasında (Capacitor) tarayıcı indirmesi ve navigator.share çalışmaz:
+        // dosya önbelleğe yazılır, telefonun paylaşım menüsü açılır (WhatsApp, Drive, Dosyalar...).
+        // Sonuç: 'paylasildi', 'iptal' ya da null (eklentiler yok / olmadı)
+        async function uygulamadaDosyaPaylas(blob, ad) {
+            const P = window.Capacitor && window.Capacitor.Plugins;
+            if (!(P && P.Share && P.Filesystem)) return null;
             try {
-                const dosya = new File([blob], ad, { type: blob.type });
-                if (window.Capacitor && navigator.canShare && navigator.canShare({ files: [dosya] })) {
-                    navigator.share({ files: [dosya], title: ad }).catch(() => {});
-                    return;
-                }
-            } catch (e) {}
+                const yazilan = await P.Filesystem.writeFile({ path: ad, data: await blobBase64(blob), directory: 'CACHE' });
+                await P.Share.share({ title: ad, files: [yazilan.uri] });
+                return 'paylasildi';
+            } catch (e) {
+                if (/cancel/i.test(String(e && (e.message || e)))) return 'iptal';
+                console.warn('Uygulama içi paylaşım olmadı:', e);
+                return null;
+            }
+        }
+
+        async function dosyaVer(blob, ad) {
+            if (window.Capacitor && await uygulamadaDosyaPaylas(blob, ad)) return;
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
@@ -6387,15 +6405,6 @@
             if (pgBlob) return Promise.resolve(pgBlob);
             return new Promise(coz => document.getElementById('pgTuval').toBlob(coz, 'image/png'));
         }
-        function blobBase64(blob) {
-            return new Promise((coz, red) => {
-                const r = new FileReader();
-                r.onload = () => coz(String(r.result).split(',')[1]);
-                r.onerror = red;
-                r.readAsDataURL(blob);
-            });
-        }
-
         async function paylasGorselPaylas(btn) {
             clearTimeout(pgNotZamanlayici);
             if (pgNotZamanlayici) { pgNotZamanlayici = null; await pgCiz(); }
@@ -6409,15 +6418,8 @@
                     return;
                 }
             } catch (e) { if (e && e.name === 'AbortError') return; }
-            // 2) Uygulama sürümünde paylaşım eklentileri varsa onlar
-            const P = window.Capacitor && window.Capacitor.Plugins;
-            if (P && P.Share && P.Filesystem) {
-                try {
-                    const yazilan = await P.Filesystem.writeFile({ path: ad, data: await blobBase64(blob), directory: 'CACHE' });
-                    await P.Share.share({ files: [yazilan.uri] });
-                    return;
-                } catch (e) { if (/cancel/i.test(String(e && (e.message || e)))) return; }
-            }
+            // 2) Android uygulaması: paylaşım eklentisiyle
+            if (await uygulamadaDosyaPaylas(blob, ad)) return;
             // 3) Paylaşım yoksa indir
             dosyaVer(blob, ad);
             document.getElementById('pgIpucu').innerText = "Bu cihazda doğrudan paylaşım yok; görsel indirildi. WhatsApp → Durum → galeriden seçebilirsiniz.";
