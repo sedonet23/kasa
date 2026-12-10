@@ -779,6 +779,9 @@
         .na-kalem-sag { text-align: right; flex-shrink: 0; }
         .na-kalem-miktar { font-size: 24px; font-weight: 800; color: var(--accent-color); line-height: 1.1; }
         .na-kalem-birim { font-size: 12px; color: var(--text-muted); }
+        .na-diger-sec { width: 100%; margin: -4px 0 12px; padding: 11px 12px; font-size: 14px; border: 1px solid var(--accent-color); border-radius: 12px; background: var(--input-bg); color: var(--text-color); }
+        .na-diger-baslik { width: 100%; margin-top: 10px; padding: 12px 14px; display: flex; justify-content: space-between; border: 1px solid var(--border); border-radius: 12px; background: var(--card-bg); color: var(--text-color); font-size: 13px; font-weight: bold; cursor: pointer; font-family: inherit; }
+        #naDigerDovizListe { margin-top: 8px; }
         .na-not { font-size: 11px; color: var(--text-muted); line-height: 1.5; margin: 12px 2px 0; }
         .na-paylas-btn { display: block; margin: 16px auto 4px; padding: 11px 26px; border: none; border-radius: 22px; background: var(--accent-color); color: #111; font-size: 14px; font-weight: bold; cursor: pointer; font-family: inherit; }
 
@@ -1274,6 +1277,7 @@
 
                 <div id="naParaAlani">
                     <div class="na-chip-row" id="naParaBirimleri"></div>
+                    <select id="naDigerParaSec" class="na-diger-sec" style="display:none;" onchange="naParaBirimiSec(this.value)"></select>
                     <div class="na-giris-satir">
                         <input type="text" id="naTutar" inputmode="decimal" autocomplete="off" placeholder="0" oninput="naSayiGirdi(this); neAlirimHesapla();">
                         <span class="na-giris-birim" id="naTutarBirim">TL</span>
@@ -1285,6 +1289,7 @@
                     <div class="na-chip-row" id="naVarlikAltin"></div>
                     <div class="na-bolum-baslik">Döviz · Gümüş</div>
                     <div class="na-chip-row" id="naVarlikDiger"></div>
+                    <select id="naDigerVarlikSec" class="na-diger-sec" style="display:none;" onchange="naVarlikSec(this.value)"></select>
                     <div class="na-giris-satir">
                         <input type="text" id="naMiktar" inputmode="decimal" autocomplete="off" placeholder="0" oninput="naSayiGirdi(this); neAlirimHesapla();">
                         <span class="na-giris-birim" id="naMiktarBirim">adet</span>
@@ -1301,6 +1306,8 @@
                 <div id="naAltinListe" class="list-container"></div>
                 <div class="na-bolum-baslik" style="margin-top:16px;">Döviz · Gümüş</div>
                 <div id="naDigerListe" class="list-container"></div>
+                <button class="na-diger-baslik" id="naDigerDovizBaslik" onclick="naDigerDovizAcKapat()"></button>
+                <div id="naDigerDovizListe" class="list-container" style="display:none;"></div>
 
                 <div class="na-not">Hesap, güncel satış fiyatları üzerinden yapılır; işçilik ve kuyumcunun kendi fiyatı farklı olabilir. Almadan önce kuyumcunuzla teyit edin.</div>
                 <div class="na-not">Döviz, Döviz sayfasındaki kurla çevrilir; banka/büro kuru farklı olabilir.</div>
@@ -2756,6 +2763,11 @@
             if (dovizTuruMu(type)) return dovizKodu(type);
             return (type === "gram24" || type === "gram24_1g" || type === "gram22" || type === "gumus") ? "Gram" : "Adet";
         }
+        // 24A Gr (1 gramlık altın) hem adet hem gram olarak gösterilir: "5 adet (5 gram)"
+        function miktarEtiketi(type, miktarStr) {
+            if (type === 'gram24_1g') return `${miktarStr} adet (${miktarStr} gram)`;
+            return `${miktarStr} ${miktarBirimi(type)}`;
+        }
         function kisaBirim(type) {
             const b = miktarBirimi(type);
             return b === 'Gram' ? 'gr' : b === 'Adet' ? 'adet' : b;
@@ -2899,7 +2911,7 @@
                             <div>
                                 <div style="display:flex; align-items:center; gap:6px;">${etiket}</div>
                                 <div class="item-details-title">${isim}</div>
-                                <div class="item-details-sub">${item.amount.toString().replace('.', ',')} ${miktarBirimi(item.type)} &bull; ${esc((item.note || '').toLocaleUpperCase('tr-TR'))} &bull; ${item.date || ''}</div>
+                                <div class="item-details-sub">${miktarEtiketi(item.type, item.amount.toString().replace('.', ','))} &bull; ${esc((item.note || '').toLocaleUpperCase('tr-TR'))} &bull; ${item.date || ''}</div>
                                 <div class="item-details-sub">${fiyatSatiri}</div>
                             </div>
                         </div>
@@ -2995,7 +3007,7 @@
                             <div class="item-icon" style="background:transparent; width:36px; height:36px;">${turIkonu(t)}</div>
                             <div>
                                 <div class="item-details-title">${esc(turBilgi(t).isim)}</div>
-                                <div class="item-details-sub">${miktarStr} ${turBilgi(t).birim} &bull; Alış ${fiyatMetni(guncelAlisFiyati)} · Satış ${fiyatMetni(guncelSatisFiyati)}</div>
+                                <div class="item-details-sub">${miktarEtiketi(t, miktarStr)} &bull; Alış ${fiyatMetni(guncelAlisFiyati)} · Satış ${fiyatMetni(guncelSatisFiyati)}</div>
                                 ${maliyet > 0 && net > 0 ? `<div class="item-details-sub">Ort. alış fiyatı <b style="color:var(--text-color);">${fiyatMetni(fiyatYuvarla(maliyet / net))}</b>/${kisaBirim(t)}</div>` : ''}
                             </div>
                         </div>
@@ -3057,8 +3069,8 @@
                 detayIcerik = `
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px;">
                         <div class="detay-kart">
-                            <div class="detay-kart-label">${miktarBirimi(item.type).toUpperCase()}</div>
-                            <div class="detay-kart-deger">${item.amount.toString().replace('.', ',')}</div>
+                            <div class="detay-kart-label">${item.type === 'gram24_1g' ? 'ADET / GRAM' : miktarBirimi(item.type).toLocaleUpperCase('tr-TR')}</div>
+                            <div class="detay-kart-deger">${item.type === 'gram24_1g' ? miktarEtiketi(item.type, item.amount.toString().replace('.', ',')) : item.amount.toString().replace('.', ',')}</div>
                         </div>
                         <div class="detay-kart">
                             <div class="detay-kart-label">ALINMA TARİHİ</div>
@@ -3094,8 +3106,8 @@
                 detayIcerik = `
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px;">
                         <div class="detay-kart">
-                            <div class="detay-kart-label">${miktarBirimi(item.type).toUpperCase()}</div>
-                            <div class="detay-kart-deger">${item.amount.toString().replace('.', ',')}</div>
+                            <div class="detay-kart-label">${item.type === 'gram24_1g' ? 'ADET / GRAM' : miktarBirimi(item.type).toLocaleUpperCase('tr-TR')}</div>
+                            <div class="detay-kart-deger">${item.type === 'gram24_1g' ? miktarEtiketi(item.type, item.amount.toString().replace('.', ',')) : item.amount.toString().replace('.', ',')}</div>
                         </div>
                         <div class="detay-kart">
                             <div class="detay-kart-label">SATIŞ TARİHİ</div>
@@ -4458,7 +4470,7 @@
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
                     <div class="detay-kart-sm">
                         <div style="font-size:10px;color:var(--text-muted);margin-bottom:3px;">MİKTAR</div>
-                        <div style="font-size:14px;font-weight:bold;">${miktarStr} ${turBilgi(t).birim}</div>
+                        <div style="font-size:14px;font-weight:bold;">${miktarEtiketi(t, miktarStr)}</div>
                     </div>
                     <div class="detay-kart-sm">
                         <div style="font-size:10px;color:var(--text-muted);margin-bottom:3px;">PORTFÖY PAYI</div>
@@ -5168,7 +5180,7 @@
                     const karRenk = kar >= 0 ? '#22c55e' : '#ef4444';
                     return `<div class="detay-yatirim-card">
                         <div>
-                            <div style="font-size:13px; font-weight:bold;">${y.amount} ${kalemBirimi}</div>
+                            <div style="font-size:13px; font-weight:bold;">${tur === 'gram24_1g' ? miktarEtiketi(tur, String(y.amount).replace('.', ',')) : y.amount + ' ' + kalemBirimi}</div>
                             <div style="font-size:11px; color:var(--text-muted);">${y.date || ''} · ₺${birimFiyat.toLocaleString('tr-TR')}/birim</div>
                         </div>
                         <div style="text-align:right;">
@@ -5179,7 +5191,7 @@
                 } else {
                     return `<div class="detay-yatirim-card">
                         <div>
-                            <div style="font-size:13px; font-weight:bold;">${y.amount} ${kalemBirimi}</div>
+                            <div style="font-size:13px; font-weight:bold;">${tur === 'gram24_1g' ? miktarEtiketi(tur, String(y.amount).replace('.', ',')) : y.amount + ' ' + kalemBirimi}</div>
                             <div style="font-size:11px; color:var(--text-muted);">${y.date || ''} · ₺${birimFiyat.toLocaleString('tr-TR')}/birim</div>
                         </div>
                         <div style="text-align:right;">
@@ -5424,14 +5436,33 @@
             ceyrek: 'Çeyrek', yarim: 'Yarım', ata: 'Tam', gumus: 'Gram Gümüş',
             dvz_USD: 'Dolar', dvz_EUR: 'Euro', dvz_GBP: 'Sterlin', dvz_SAR: 'Riyal'
         };
-        let naDurum = { sekme: 'neAlirim', mod: 'para', paraBirimi: 'TL', tutar: '', varlik: 'ceyrek', miktar: '' };
+        let naDurum = { sekme: 'neAlirim', mod: 'para', paraBirimi: 'TL', tutar: '', varlik: 'ceyrek', miktar: '', digerAcik: false };
         try { naDurum = Object.assign(naDurum, JSON.parse(localStorage.getItem('kasam_ne_alirim') || '{}')); } catch (e) {}
         function naDurumKaydet() { try { localStorage.setItem('kasam_ne_alirim', JSON.stringify(naDurum)); } catch (e) {} }
 
         function naIsim(t) { return NA_ISIM[t] || turBilgi(t).isim; }
+
+        // "Diğer": Dolar, Euro, Sterlin, Riyal dışındaki tüm dövizler (kuru olanlar, ada göre)
+        const NA_ANA_DOVIZ = ['USD', 'EUR', 'GBP', 'SAR'];
+        function naDigerDovizKodlari() {
+            let kodlar = (dovizListesi || []).filter(d => d && d.kod && d.satis > 0).map(d => d.kod);
+            if (!kodlar.length) kodlar = Object.keys(DOVIZ_GORUNUM);
+            kodlar = Array.from(new Set(kodlar)).filter(k => !NA_ANA_DOVIZ.includes(k) && k !== 'TL' && k !== 'TRY');
+            return kodlar.sort((a, b) => dovizGorunumAl(a).ad.localeCompare(dovizGorunumAl(b).ad, 'tr'));
+        }
+        function naDigerSecenekleri(secili, onEk) {
+            return naDigerDovizKodlari().map(k =>
+                `<option value="${onEk}${esc(k)}" ${onEk + k === secili ? 'selected' : ''}>${esc(dovizGorunumAl(k).ad)} (${esc(k)})</option>`).join('');
+        }
+        function naDigerDovizAcKapat() { naDurum.digerAcik = !naDurum.digerAcik; naDurumKaydet(); neAlirimHesapla(); }
         // Sikke, 1 gramlık külçe ve döviz tane tane alınır; gram altın ve gümüş kuruşlu gram
         function naTaneMi(t) { return dovizTuruMu(t) || ['gram24_1g', 'ceyrek', 'yarim', 'ata'].includes(t); }
         function naBirim(t) { return dovizTuruMu(t) ? dovizKodu(t) : naTaneMi(t) ? 'adet' : 'gram'; }
+        // Miktar + birim metni; 24A Gr için adet ve gram birlikte
+        function naMiktarMetni(t, miktar, kesir) {
+            const m = naSayiYaz(miktar, kesir);
+            return t === 'gram24_1g' ? `${m} adet (${m} gram)` : `${m} ${naBirim(t)}`;
+        }
 
         // "30.000,50" → 30000.5 (yazılan metinden sayı)
         function naSayiOku(metin) {
@@ -5499,11 +5530,22 @@
         }
 
         function naCipleriCiz() {
+            const anaPara = NA_PARA_BIRIMLERI.some(p => p.kod === naDurum.paraBirimi);
             document.getElementById('naParaBirimleri').innerHTML = NA_PARA_BIRIMLERI.map(p =>
-                `<button class="na-chip ${naDurum.paraBirimi === p.kod ? 'aktif' : ''}" onclick="naParaBirimiSec('${p.kod}')">${p.sembol} ${p.kod}</button>`).join('');
+                `<button class="na-chip ${naDurum.paraBirimi === p.kod ? 'aktif' : ''}" onclick="naParaBirimiSec('${p.kod}')">${p.sembol} ${p.kod}</button>`).join('') +
+                `<button class="na-chip ${!anaPara ? 'aktif' : ''}" onclick="naParaBirimiSec('${anaPara ? (naDigerDovizKodlari()[0] || 'CHF') : esc(naDurum.paraBirimi)}')">🌐 ${anaPara ? 'Diğer' : 'Diğer: ' + esc(naDurum.paraBirimi)}</button>`;
+            const paraSec = document.getElementById('naDigerParaSec');
+            paraSec.style.display = anaPara ? 'none' : 'block';
+            if (!anaPara) paraSec.innerHTML = naDigerSecenekleri(naDurum.paraBirimi, '');
+
             const cip = t => `<button class="na-chip ${naDurum.varlik === t ? 'aktif' : ''}" onclick="naVarlikSec('${t}')">${esc(naIsim(t))}</button>`;
             document.getElementById('naVarlikAltin').innerHTML = NA_ALTIN.map(cip).join('');
-            document.getElementById('naVarlikDiger').innerHTML = NA_DIGER.map(cip).join('');
+            const digerVarlik = dovizTuruMu(naDurum.varlik) && !NA_DIGER.includes(naDurum.varlik);
+            document.getElementById('naVarlikDiger').innerHTML = NA_DIGER.map(cip).join('') +
+                `<button class="na-chip ${digerVarlik ? 'aktif' : ''}" onclick="naVarlikSec('${digerVarlik ? esc(naDurum.varlik) : DOVIZ_ON_EK + (naDigerDovizKodlari()[0] || 'CHF')}')">🌐 ${digerVarlik ? 'Diğer: ' + esc(dovizKodu(naDurum.varlik)) : 'Diğer'}</button>`;
+            const varlikSec = document.getElementById('naDigerVarlikSec');
+            varlikSec.style.display = digerVarlik ? 'block' : 'none';
+            if (digerVarlik) varlikSec.innerHTML = naDigerSecenekleri(naDurum.varlik, DOVIZ_ON_EK);
         }
 
         function naParaBirimiSec(kod) { naDurum.paraBirimi = kod; naCipleriCiz(); neAlirimHesapla(); }
@@ -5560,16 +5602,16 @@
                 tl = miktar * alis;
                 document.getElementById('naBozdurmaDeger').innerText = naParaMetni(tl);
                 document.getElementById('naBozdurmaAlt').innerText = alis > 0
-                    ? `alış fiyatıyla · birim ${fiyatMetni(alis)}`
+                    ? (t === 'gram24_1g' && miktar > 0 ? `${naMiktarMetni(t, miktar, 4)} · ` : '') + `alış fiyatıyla · birim ${fiyatMetni(alis)}`
                     : 'Bu varlığın alış fiyatı henüz yok';
                 // Portföyde varsa tek dokunuşla miktarı getir
                 const net = (netPozisyonlariHesapla()[t] || {}).net || 0;
                 const btn = document.getElementById('naPortfoyBtn');
                 if (net > 0 && Math.abs(net - miktar) > 1e-9) {
                     btn.style.display = 'block';
-                    btn.innerText = `📦 Elimdekini kullan: ${naSayiYaz(net, 4)} ${naBirim(t)} (${aktifSahipBul().isim})`;
+                    btn.innerText = `📦 Elimdekini kullan: ${naMiktarMetni(t, net, 4)} (${aktifSahipBul().isim})`;
                 } else btn.style.display = 'none';
-                baslik = `${naSayiYaz(miktar, 4)} ${naBirim(t)} ${naIsim(t)} bozdurulursa ${naParaMetni(tl)} eder. Bu parayla:`;
+                baslik = `${naMiktarMetni(t, miktar, 4)} ${naIsim(t)} bozdurulursa ${naParaMetni(tl)} eder. Bu parayla:`;
             }
             naDurumKaydet();
 
@@ -5589,13 +5631,24 @@
                         : `birim ${fiyatMetni(k.birimFiyat)}${k.artan >= 0.01 ? ` · ${naParaMetni(k.artan)} artar` : ''}`;
                     return `<div class="list-item na-kalem ${yetmez ? 'yetmez' : ''}">
                         <div><div class="na-kalem-isim">${esc(naIsim(k.t))}</div><div class="na-kalem-alt">${alt}</div></div>
-                        <div class="na-kalem-sag"><div class="na-kalem-miktar">${naSayiYaz(k.miktar, naTaneMi(k.t) ? 0 : 2)}</div><div class="na-kalem-birim">${naBirim(k.t)}</div></div>
+                        <div class="na-kalem-sag"><div class="na-kalem-miktar">${naSayiYaz(k.miktar, naTaneMi(k.t) ? 0 : 2)}</div><div class="na-kalem-birim">${k.t === 'gram24_1g' ? `adet · ${naSayiYaz(k.miktar, 0)} gram` : naBirim(k.t)}</div></div>
                     </div>`;
                 }).join('');
                 return kalemler;
             };
             const altinKalemleri = listeCiz(NA_ALTIN, 'naAltinListe');
             const digerKalemleri = listeCiz(NA_DIGER, 'naDigerListe');
+
+            // Diğer dövizler: başlığa dokununca açılır
+            const digerKodlar = naDigerDovizKodlari().map(k => DOVIZ_ON_EK + k)
+                .filter(t => !(naDurum.mod === 'para' && t === DOVIZ_ON_EK + naDurum.paraBirimi));
+            const digerBaslik = document.getElementById('naDigerDovizBaslik');
+            const digerListe = document.getElementById('naDigerDovizListe');
+            digerBaslik.style.display = digerKodlar.length ? 'flex' : 'none';
+            digerBaslik.innerHTML = `<span>🌐 Diğer dövizler (${digerKodlar.length})</span><span>${naDurum.digerAcik ? '▾' : '▸'}</span>`;
+            digerListe.style.display = naDurum.digerAcik ? 'flex' : 'none';
+            if (naDurum.digerAcik) listeCiz(digerKodlar, 'naDigerDovizListe');
+
             naSonSonuc = { baslik, tl, kalemler: altinKalemleri.concat(digerKalemleri) };
         }
 
@@ -5603,7 +5656,7 @@
             const s = naSonSonuc;
             if (!s || !(s.tl > 0)) { alert('Önce bir tutar ya da miktar girin.'); return; }
             const satirlar = s.kalemler.filter(k => k.miktar > 0).map(k =>
-                `• ${naIsim(k.t)}: ${naSayiYaz(k.miktar, naTaneMi(k.t) ? 0 : 2)} ${naBirim(k.t)}${k.artan >= 0.01 ? ` (${naParaMetni(k.artan)} artar)` : ''}`);
+                `• ${naIsim(k.t)}: ${naMiktarMetni(k.t, k.miktar, naTaneMi(k.t) ? 0 : 2)}${k.artan >= 0.01 ? ` (${naParaMetni(k.artan)} artar)` : ''}`);
             const metin = `Kasam · Ne Alırım?\n${s.baslik}\n${satirlar.join('\n')}\n\nGüncel satış fiyatlarıyla; kuyumcu fiyatı farklı olabilir.`;
             try {
                 if (navigator.share) { await navigator.share({ title: 'Ne Alırım?', text: metin }); return; }
