@@ -20,7 +20,10 @@ Kurulmazsa uygulama eskisi gibi kaydı kendisi yapar (yalnızca açıkken).
 1. Cloudflare → Workers & Pages → Create → Worker → adı `kasam-kaydedici` → Deploy
 2. Edit code → `worker/kasam-kaydedici.js` dosyasının tamamını yapıştır → Deploy
 3. Settings → Triggers → Cron Triggers → Add → `*/5 * * * *`
-4. `https://kasam-kaydedici.sedonet23.workers.dev` adresini açınca bir kez çalışıp sonucu gösterir.
+4. Settings → Runtime → Compatibility flags → `global_fetch_strictly_public` ekle → Deploy.
+   (Cloudflare aynı hesaptaki başka bir Worker'a erişimi bu olmadan engeller: "error code: 1042".
+   Alternatif: Settings → Bindings → Service binding, ad `ALTIN`, servis `kasam-altin-api`.)
+5. `https://kasam-kaydedici.sedonet23.workers.dev` adresini açınca bir kez çalışıp sonucu gösterir.
 
 Çalıştığı, uygulamada yan menünün en altında "🟢 Fiyat kaydedici çalışıyor" olarak görünür.
 
