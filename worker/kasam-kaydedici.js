@@ -108,8 +108,7 @@ const PIYASA_KAYNAKLARI = [
     { id: 'kapalicarsi', ad: 'Kapalıçarşı', yol: '/kapalicarsi' },
     { id: 'harem', ad: 'Harem', yol: '/harem' },
     { id: 'altinkaynak', ad: 'Altınkaynak', yol: '/altinkaynak' },
-    { id: 'odaci', ad: 'Odacı', yol: '/odaci' },
-    { id: 'venus', ad: 'Venüs', yol: '/venus' }
+    { id: 'odaci', ad: 'Odacı', yol: '/odaci' }
 ];
 // Sayfadaki ürün adları (bu sırayla gösterilir); dışındakiler (USD/KG gibi) alınmaz
 const KAYNAK_URUNLERI = ['Gram Altın', 'Çeyrek Altın', 'Eski Çeyrek Altın', 'Yarım Altın', 'Eski Yarım Altın',
