@@ -398,7 +398,11 @@
         .kaynak-secim { max-width: 52%; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-bg); color: var(--text-color); font-size: 13px; font-family: inherit; }
         .kaynak-not { font-size: 11px; color: var(--text-muted); margin-top: 10px; line-height: 1.45; }
         .kaynak-bos { padding: 14px 4px; color: var(--text-muted); font-size: 13px; }
-        #kaynakListesi .price-row-name { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; }
+        /* Sütunlar em ile: telefonda yazı büyütülse de taşmaz, satırlar alt alta hizalı kalır */
+        .price-row.kaynak-satir { display: grid; grid-template-columns: 32px minmax(0, 1fr) 5.4em 5.4em; gap: 6px; font-size: 13px; cursor: default; }
+        .kaynak-ad { font-weight: bold; line-height: 1.2; overflow-wrap: break-word; }
+        .kaynak-ad .price-change { display: block; text-align: left; min-width: 0; margin: 2px 0 0; }
+        .price-row.kaynak-satir .price-col-item { align-items: flex-end; }
         #cikisModal { box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.6), 0 10px 25px rgba(0,0,0,0.3); }
 
         /* Uygulama içi güncelleme (Android) */
@@ -2229,16 +2233,13 @@
                 const tur = KAYNAK_URUN_TURU[u.ad];
                 const ikon = tur ? turIkonu(tur) : `<svg width="38" height="38" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#e8920f"/><text x="20" y="24" text-anchor="middle" font-size="10" font-weight="bold" fill="#1d1503">${u.ad === 'Ons Altın' ? 'Au' : '◆'}</text></svg>`;
                 const degisim = typeof u.degisim === 'number' && Math.abs(u.degisim) >= 0.005
-                    ? `<div class="price-change ${u.degisim > 0 ? 'yukseldi' : 'dustu'}">${u.degisim > 0 ? '▲' : '▼'} ${yuzdeMetni(Math.abs(u.degisim), 2)}</div>` : '';
+                    ? `<span class="price-change ${u.degisim > 0 ? 'yukseldi' : 'dustu'}">${u.degisim > 0 ? '▲' : '▼'} ${yuzdeMetni(Math.abs(u.degisim), 2)}</span>` : '';
                 return `
-                    <div class="price-row" style="cursor: default;">
+                    <div class="price-row kaynak-satir">
                         <div class="price-row-icon">${ikon}</div>
-                        <div class="price-row-name" title="${esc(u.ad)}">${esc(u.ad === 'Gram Gümüş' ? 'Gümüş' : u.ad.replace(' Altın', '').replace(' Ayar ', 'A '))}</div>
-                        <div class="price-row-cols">
-                            <div class="price-col-item"><div class="price-col-label">Alış</div><div class="price-col-buy">${sayi(u, u.alis)}</div></div>
-                            <div class="price-col-item"><div class="price-col-label">Satış</div><div class="price-col-sell">${sayi(u, u.satis)}</div></div>
-                            <div class="price-col-item spark-col">${degisim}</div>
-                        </div>
+                        <div class="kaynak-ad" title="${esc(u.ad)}">${esc(u.ad === 'Gram Gümüş' ? 'Gümüş' : u.ad.replace(' Altın', '').replace(' Ayar ', 'A '))}${degisim}</div>
+                        <div class="price-col-item"><div class="price-col-label">Alış</div><div class="price-col-buy">${sayi(u, u.alis)}</div></div>
+                        <div class="price-col-item"><div class="price-col-label">Satış</div><div class="price-col-sell">${sayi(u, u.satis)}</div></div>
                     </div>`;
             }).join('');
         }
