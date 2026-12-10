@@ -317,6 +317,18 @@
         .spark { width: 60px; height: 22px; display: block; overflow: visible; }
         .spark-col .price-change { min-width: 0; min-height: 13px; margin-left: 0; }
 
+        /* Fiyat paylaşım görseli */
+        .pg-modal { width: 92%; max-width: 380px; max-height: 92vh; overflow-y: auto; }
+        .pg-onizleme { display: flex; justify-content: center; background: var(--bg-color); border-radius: 12px; padding: 10px; }
+        .pg-onizleme canvas { height: min(44vh, 400px); width: auto; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,0.35); }
+        /* Paylaş düğmesi pencere kaydırılsa da altta görünür kalır */
+        .pg-aksiyon { position: sticky; bottom: -20px; display: flex; gap: 10px; margin: 14px -20px -20px; padding: 12px 20px 16px; background: var(--panel-bg); border-top: 1px solid var(--border); }
+        .pg-etiket { font-size: 12px; font-weight: bold; color: var(--text-muted); margin: 12px 0 6px; }
+        .pg-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+        .pg-chips .na-chip { padding: 6px 11px; font-size: 12px; white-space: nowrap; flex-shrink: 0; }
+        .pg-kaydir { flex-wrap: nowrap; overflow-x: auto; margin-top: 6px; padding-bottom: 4px; }
+        .pg-ipucu { font-size: 11px; color: var(--text-muted); text-align: center; margin-top: 10px; line-height: 1.4; }
+
         /* İşlem ayrıntısındaki düğmeler */
         .detay-aksiyonlar { display: flex; gap: 8px; margin-top: 14px; }
         .detay-aksiyonlar button { flex: 1; padding: 10px 6px; border-radius: 10px; border: 1px solid var(--border); background: var(--card-bg); color: var(--text-color); font-size: 13px; font-weight: bold; cursor: pointer; font-family: inherit; }
@@ -975,7 +987,8 @@
                 <div class="prices-header">
                     <button class="panel-baslik" onclick="fiyatPaneliAcKapat()" title="Fiyatları gizle/göster"><span id="fiyatPaneliOk">▾</span> 📊 Piyasa</button>
                     <div style="display:flex; align-items:center; gap:4px;">
-                        <button class="btn-refresh" onclick="canliFiyatlariYukle()" title="Güncelle">🔄</button>
+                        <button class="btn-refresh" onclick="paylasGorselAc()" title="Fiyatları görsel olarak paylaş">📤 Paylaş</button>
+                        <button class="btn-refresh" id="fiyatYenileBtn" onclick="canliFiyatlariYukle()" title="Güncelle">🔄</button>
                         <button class="btn-refresh" onclick="fiyatAyarlariniAc()" title="Fiyatları elle ayarla">⚙️</button>
                     </div>
                 </div>
@@ -1571,6 +1584,26 @@
     </div>
 
     <!-- FİYAT MANUEL AYAR MODALİ -->
+    <div id="paylasGorselModal" class="modal pg-modal">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h3 style="margin:0; font-size:16px; color:var(--accent-color);">📤 Fiyatları Paylaş</h3>
+            <button class="btn-action" onclick="paylasGorselKapat()" style="font-size:18px; color:var(--text-muted);">&#10005;</button>
+        </div>
+        <div class="pg-onizleme"><canvas id="pgTuval" width="1080" height="1920"></canvas></div>
+        <div class="pg-etiket">Tema</div>
+        <div class="pg-chips" id="pgTemalar"></div>
+        <div class="pg-etiket">Gösterilecekler <span id="pgSayac"></span></div>
+        <div class="pg-chips" id="pgAltinlar"></div>
+        <div class="pg-chips pg-kaydir" id="pgDovizler"></div>
+        <div class="pg-etiket">Alt yazı (isteğe bağlı)</div>
+        <input type="text" id="pgNot" maxlength="40" placeholder="Örn. Hayırlı işler" oninput="pgNotDegisti(this.value)">
+        <div class="pg-ipucu" id="pgIpucu">WhatsApp'ı seçip “Durumum”a dokunun. Görsel durum ekranı boyutunda (1080×1920).</div>
+        <div class="pg-aksiyon">
+            <button class="btn btn-active" id="pgPaylasBtn" onclick="paylasGorselPaylas(this)" style="flex:2; font-size:14px; font-weight:bold;">📤 Paylaş</button>
+            <button class="btn" onclick="paylasGorselIndir()" style="flex:1; font-size:13px;">⬇️ İndir</button>
+        </div>
+    </div>
+
     <div id="priceConfigModal" class="modal" style="max-width: 360px; max-height: 85vh; overflow-y: auto;">
         <h3 style="margin-top: 0; font-size: 16px; color: var(--accent-color);">⚙️ Fiyatları Ayarla</h3>
         <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 12px;">Satış ve alış fiyatlarını ayrı ayrı girebilirsiniz.</p>
@@ -2142,30 +2175,32 @@
             'ch-gumus':  'gumuss'
         };
 
-        function degisimYuzdeleriniGuncelle() {
+        function degisimYuzdesiHesapla(turKey) {
             const dakika = DEGISIM_DAKIKA[aktifDegisimFiltre] || DEGISIM_DAKIKA.gunluk;
+            const guncelFiyat = canliFiyatlar[turKey];
+            let eskiFiyat = gecmisteKiyasFiyatBul(turKey, dakika);
 
+            // 24 Ayar 1 Gram yeni eklendiği için eski fiyat geçmişinde bu alan
+            // henüz bulunmayabilir. Bu durumda 24 Ayar Has'ın aynı dönem
+            // değişimini, 1 gram fiyatının da aynı piyasa hareketini izlediği
+            // varsayımıyla geçici gösterge olarak kullan. 1 gram geçmiş kayıtları
+            // oluşmaya başladığında otomatik olarak kendi verisini kullanır.
+            if (!eskiFiyat && turKey === 'gram24_1g_s') {
+                const hasGuncel = canliFiyatlar.gram24s || 0;
+                const hasEski = gecmisteKiyasFiyatBul('gram24s', dakika);
+                if (hasGuncel > 0 && hasEski > 0) {
+                    eskiFiyat = guncelFiyat * (hasEski / hasGuncel);
+                }
+            }
+
+            return (eskiFiyat > 0 && guncelFiyat > 0) ? ((guncelFiyat - eskiFiyat) / eskiFiyat) * 100 : null;
+        }
+
+        function degisimYuzdeleriniGuncelle() {
             for (const [chId, turKey] of Object.entries(DEGISIM_TUR_MAP)) {
                 const el = document.getElementById(chId);
                 if (!el) continue;
-
-                const guncelFiyat = canliFiyatlar[turKey];
-                let eskiFiyat = gecmisteKiyasFiyatBul(turKey, dakika);
-
-                // 24 Ayar 1 Gram yeni eklendiği için eski fiyat geçmişinde bu alan
-                // henüz bulunmayabilir. Bu durumda 24 Ayar Has'ın aynı dönem
-                // değişimini, 1 gram fiyatının da aynı piyasa hareketini izlediği
-                // varsayımıyla geçici gösterge olarak kullan. 1 gram geçmiş kayıtları
-                // oluşmaya başladığında otomatik olarak kendi verisini kullanır.
-                if (!eskiFiyat && turKey === 'gram24_1g_s') {
-                    const hasGuncel = canliFiyatlar.gram24s || 0;
-                    const hasEski = gecmisteKiyasFiyatBul('gram24s', dakika);
-                    if (hasGuncel > 0 && hasEski > 0) {
-                        eskiFiyat = guncelFiyat * (hasEski / hasGuncel);
-                    }
-                }
-
-                const yuzde = (eskiFiyat > 0 && guncelFiyat > 0) ? ((guncelFiyat - eskiFiyat) / eskiFiyat) * 100 : null;
+                const yuzde = degisimYuzdesiHesapla(turKey);
                 // Değişim yoksa yazı da yok; yalnızca gerçek hareket gösterilir
                 if (yuzde === null || Math.abs(yuzde) < 0.005) {
                     el.textContent = '';
@@ -2378,8 +2413,8 @@
         }
 
         async function canliFiyatlariYukle() {
-            const refreshBtn = document.querySelector('.btn-refresh');
-            if (refreshBtn) refreshBtn.innerText = "⏳...";
+            const refreshBtn = document.getElementById('fiyatYenileBtn');
+            if (refreshBtn) refreshBtn.innerText = "⏳";
 
             let basarili = false;
             let kaynak = '';
@@ -2449,7 +2484,7 @@
             }
 
             fiyatlariEkranaYaz();
-            if (refreshBtn) refreshBtn.innerText = "🔄 Güncelle";
+            if (refreshBtn) refreshBtn.innerText = "🔄";
 
             const simdi = new Date();
             // Yenileme saati değil, verinin kendi saati gösterilir.
@@ -5795,6 +5830,299 @@
             } catch (e) { prompt('Sonucu kopyalayın:', metin); }
         }
 
+        // ===== FİYAT PAYLAŞIM GÖRSELİ (WhatsApp durumu: 1080×1920) =====
+        // Üst ~230 px ve alt ~260 px WhatsApp'ın kendi yazı/düğmelerinin altında kalır;
+        // bilgiler bu güvenli alanın içine çizilir.
+        const PG_W = 1080, PG_H = 1920;
+        const PG_YAZI_TIPI = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
+        const PG_EN_FAZLA = 12;
+        const PG_ISIM = { gram24: '24 Ayar Has', gram24_1g: '24 Ayar 1 Gram', gram22: '22 Ayar Bilezik', ceyrek: 'Çeyrek Altın', yarim: 'Yarım Altın', ata: 'Tam Altın', gumus: 'Gümüş' };
+        const PG_TEMALAR = {
+            gece:  { ad: '🌙 Gece',  zemin: ['#1d1808', '#0c0c0d', '#050505'], parilti: 'rgba(255,204,0,0.20)', yazi: '#ffffff', soluk: 'rgba(255,255,255,0.58)', baslikVurgu: '#ffcc00',
+                     rozet: '#ffcc00', rozetYazi: '#111111', kart: 'rgba(255,255,255,0.055)', kartCizgi: 'rgba(255,255,255,0.10)', yesil: '#34d17a', kirmizi: '#ff5f5f' },
+            altin: { ad: '✨ Altın', zemin: ['#fde7a6', '#f1c853', '#cf9520'], parilti: 'rgba(255,255,255,0.50)', yazi: '#1f1603', soluk: 'rgba(31,22,3,0.64)', baslikVurgu: '#5c3d00',
+                     rozet: '#1f1603', rozetYazi: '#f6d36b', kart: 'rgba(255,255,255,0.42)', kartCizgi: 'rgba(255,255,255,0.70)', yesil: '#0b6a32', kirmizi: '#a3211a' },
+            acik:  { ad: '☀️ Açık',  zemin: ['#ffffff', '#f7f4ed', '#eee7d8'], parilti: 'rgba(222,165,20,0.16)', yazi: '#1d1d1f', soluk: 'rgba(29,29,31,0.56)', baslikVurgu: '#a87600',
+                     rozet: '#f2c230', rozetYazi: '#1d1d1f', kart: '#ffffff', kartCizgi: 'rgba(0,0,0,0.07)', yesil: '#14853f', kirmizi: '#c0392b', golge: 'rgba(80,60,10,0.10)' }
+        };
+        let pgDurum = { tema: 'gece', kalemler: Object.keys(TUR_BILGI), not: '' };
+        try { Object.assign(pgDurum, JSON.parse(localStorage.getItem('kasam_paylas_gorsel') || '{}')); } catch (e) {}
+        let pgBlob = null, pgCizimNo = 0, pgNotZamanlayici = null;
+        const pgIkonOnbellek = {};
+
+        function pgDurumKaydet() {
+            try { localStorage.setItem('kasam_paylas_gorsel', JSON.stringify(pgDurum)); } catch (e) {}
+        }
+        function pgDovizKodlari() {
+            return (dovizListesi || []).filter(d => d && d.kod && d.satis > 0).map(d => d.kod);
+        }
+        // Çizilecek kalemler: seçim sırası değil, sabit sıra (önce altın, sonra döviz)
+        function pgSeciliKalemler() {
+            const secili = new Set(pgDurum.kalemler);
+            const altin = Object.keys(TUR_BILGI).filter(t => secili.has(t) && turGuncelSatisFiyati(t) > 0);
+            const doviz = pgDovizKodlari().map(k => DOVIZ_ON_EK + k).filter(t => secili.has(t));
+            return { altin, doviz };
+        }
+        function pgIsim(t) { return PG_ISIM[t] || turBilgi(t).isim; }
+        function pgDegisim(t) {
+            if (dovizTuruMu(t)) {
+                const d = (dovizListesi || []).find(x => x.kod === dovizKodu(t));
+                return d && typeof d.degisimYuzde === 'number' ? d.degisimYuzde : null;
+            }
+            return TUR_SATIS_FIYAT_KEY[t] ? degisimYuzdesiHesapla(TUR_SATIS_FIYAT_KEY[t]) : null;
+        }
+        function pgFiyat(t, v) {
+            if (!(v > 0)) return '—';
+            if (dovizTuruMu(t)) return '₺' + v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            return fiyatMetni(v);
+        }
+        // Fiyatın ait olduğu an (son güncellemede kaynağın bildirdiği saat)
+        function pgFiyatZamani() {
+            const t = new Date(localStorage.getItem('kasam_son_fiyat_zamani') || Date.now());
+            return isNaN(t.getTime()) ? new Date() : t;
+        }
+        function pgDosyaAdi() {
+            const t = pgFiyatZamani();
+            const iki = n => n.toString().padStart(2, '0');
+            return `kasam-fiyatlar-${t.getFullYear()}-${iki(t.getMonth() + 1)}-${iki(t.getDate())}-${iki(t.getHours())}${iki(t.getMinutes())}.png`;
+        }
+
+        // Uygulamadaki madeni para simgelerini (SVG) görsele aynen taşır
+        function pgIkon(t) {
+            if (!pgIkonOnbellek[t]) {
+                pgIkonOnbellek[t] = new Promise(coz => {
+                    const svg = turIkonu(t).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" font-family="Arial, Helvetica, sans-serif" ').replace(/width="\d+" height="\d+"/, 'width="160" height="160"');
+                    const img = new Image();
+                    img.onload = () => coz(img);
+                    img.onerror = () => coz(null);
+                    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+                });
+            }
+            return pgIkonOnbellek[t];
+        }
+
+        function pgYuvarlakKutu(ctx, x, y, w, h, r) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.arcTo(x + w, y, x + w, y + h, r);
+            ctx.arcTo(x + w, y + h, x, y + h, r);
+            ctx.arcTo(x, y + h, x, y, r);
+            ctx.arcTo(x, y, x + w, y, r);
+            ctx.closePath();
+        }
+        // Yazı sığmazsa punto küçültülür
+        function pgYaz(ctx, metin, x, y, boyut, kalinlik, renk, hiza, enFazlaGenislik) {
+            let b = boyut;
+            ctx.font = `${kalinlik} ${b}px ${PG_YAZI_TIPI}`;
+            if (enFazlaGenislik) {
+                while (b > 12 && ctx.measureText(metin).width > enFazlaGenislik) { b -= 1; ctx.font = `${kalinlik} ${b}px ${PG_YAZI_TIPI}`; }
+            }
+            ctx.fillStyle = renk;
+            ctx.textAlign = hiza || 'left';
+            ctx.fillText(metin, x, y);
+            return ctx.measureText(metin).width;
+        }
+
+        async function pgCiz() {
+            const no = ++pgCizimNo;
+            const tuval = document.getElementById('pgTuval');
+            const ctx = tuval.getContext('2d');
+            const T = PG_TEMALAR[pgDurum.tema] || PG_TEMALAR.gece;
+            const { altin, doviz } = pgSeciliKalemler();
+            const tumu = altin.concat(doviz);
+            const ikonlar = {};
+            await Promise.all(tumu.map(async t => { ikonlar[t] = await pgIkon(t); }));
+            if (no !== pgCizimNo) return; // bu arada yeni seçim yapıldıysa eski çizimi bırak
+            pgBlob = null;
+            ctx.textBaseline = 'alphabetic';
+
+            // Zemin, sağ üstte ışıltı ve silik halkalar
+            const zemin = ctx.createLinearGradient(0, 0, PG_W * 0.4, PG_H);
+            zemin.addColorStop(0, T.zemin[0]); zemin.addColorStop(0.45, T.zemin[1]); zemin.addColorStop(1, T.zemin[2]);
+            ctx.fillStyle = zemin; ctx.fillRect(0, 0, PG_W, PG_H);
+            const isik = ctx.createRadialGradient(PG_W * 0.86, 250, 0, PG_W * 0.86, 250, 820);
+            isik.addColorStop(0, T.parilti); isik.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = isik; ctx.fillRect(0, 0, PG_W, PG_H);
+            ctx.strokeStyle = T.kartCizgi;
+            // Halkalar başlığın üstünde kalır, yazıların içinden geçmez
+            [[255, 5], [195, 3], [135, 2]].forEach(([r, k]) => { ctx.lineWidth = k; ctx.beginPath(); ctx.arc(PG_W - 40, 135, r, 0, Math.PI * 2); ctx.stroke(); });
+
+            const X = 60, G = PG_W - 120;
+            const zaman = pgFiyatZamani();
+
+            // Marka ve saat
+            const logo = ctx.createRadialGradient(X + 22, 238, 4, X + 28, 246, 30);
+            logo.addColorStop(0, '#ffe9a3'); logo.addColorStop(1, '#e09a12');
+            ctx.fillStyle = logo; ctx.beginPath(); ctx.arc(X + 28, 246, 28, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = 'rgba(122,74,0,0.55)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(X + 28, 246, 19, 0, Math.PI * 2); ctx.stroke();
+            pgYaz(ctx, 'Kasam', X + 74, 260, 42, 800, T.yazi);
+            const saat = 'Saat ' + saatMetni(zaman);
+            ctx.font = `800 34px ${PG_YAZI_TIPI}`;
+            const sw = ctx.measureText(saat).width + 52;
+            ctx.fillStyle = T.rozet; pgYuvarlakKutu(ctx, X + G - sw, 216, sw, 60, 30); ctx.fill();
+            pgYaz(ctx, saat, X + G - sw / 2, 258, 34, 800, T.rozetYazi, 'center');
+
+            // Başlık
+            const gun = zaman.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' });
+            pgYaz(ctx, gun, X, 378, 36, 500, T.soluk, 'left', G);
+            const ilk = altin.length && doviz.length ? 'Altın ve Döviz' : (doviz.length ? 'Döviz' : 'Altın');
+            const ikinci = doviz.length && !altin.length ? 'Kurları' : 'Fiyatları';
+            ctx.font = `800 82px ${PG_YAZI_TIPI}`;
+            const tamGenislik = ctx.measureText(ilk + ' ' + ikinci).width;
+            const olcek = Math.min(1, G / tamGenislik);
+            const bb = Math.floor(82 * olcek);
+            const w1 = pgYaz(ctx, ilk + ' ', X, 470, bb, 800, T.yazi);
+            pgYaz(ctx, ikinci, X + w1, 470, bb, 800, T.baslikVurgu);
+
+            // Alt yazı ve dipnot
+            const not = (pgDurum.not || '').trim();
+            const dipY = 1650;
+            const altSinir = not ? 1560 : 1592;
+            if (not) pgYaz(ctx, not, PG_W / 2, 1612, 40, 700, T.yazi, 'center', G);
+            pgYaz(ctx, 'Değişimler son 24 saate göredir · Fiyatlar bilgi amaçlıdır', PG_W / 2, dipY, 26, 500, T.soluk, 'center', G);
+
+            // Sütun başlıkları
+            const xAlis = X + G - 230, xSatis = X + G - 22;
+            const ustSinir = 575;
+            pgYaz(ctx, 'ALIŞ', xAlis, ustSinir - 20, 27, 800, T.soluk, 'right');
+            pgYaz(ctx, 'SATIŞ', xSatis, ustSinir - 20, 27, 800, T.soluk, 'right');
+
+            if (!tumu.length) {
+                pgYaz(ctx, 'Gösterilecek fiyat seçin', PG_W / 2, 1000, 44, 600, T.soluk, 'center');
+            } else {
+                const bolumYuksekligi = altin.length && doviz.length ? 64 : 0;
+                const bosluk = 14;
+                const satirH = Math.min(150, (altSinir - ustSinir - bolumYuksekligi - bosluk * (tumu.length - 1)) / tumu.length);
+                let y = ustSinir;
+                const satirCiz = (t) => {
+                    if (T.golge) { ctx.save(); ctx.shadowColor = T.golge; ctx.shadowBlur = 24; ctx.shadowOffsetY = 6; }
+                    ctx.fillStyle = T.kart; pgYuvarlakKutu(ctx, X, y, G, satirH, 26); ctx.fill();
+                    if (T.golge) ctx.restore();
+                    ctx.strokeStyle = T.kartCizgi; ctx.lineWidth = 2; pgYuvarlakKutu(ctx, X, y, G, satirH, 26); ctx.stroke();
+
+                    const ik = Math.min(88, satirH * 0.6);
+                    if (ikonlar[t]) ctx.drawImage(ikonlar[t], X + 24, y + (satirH - ik) / 2, ik, ik);
+                    const xIsim = X + 24 + ik + 22;
+                    const isimB = Math.min(44, satirH * 0.31);
+                    const fiyatB = Math.min(46, satirH * 0.33);
+                    const genislik = xAlis - 205 - xIsim;
+                    const yuzde = pgDegisim(t);
+                    const hareket = yuzde !== null && Math.abs(yuzde) >= 0.005;
+                    if (hareket) {
+                        pgYaz(ctx, pgIsim(t), xIsim, y + satirH * 0.47, isimB, 700, T.yazi, 'left', genislik);
+                        pgYaz(ctx, (yuzde > 0 ? '▲ ' : '▼ ') + yuzdeMetni(Math.abs(yuzde), 2), xIsim, y + satirH * 0.79, Math.min(32, satirH * 0.22), 700, yuzde > 0 ? T.yesil : T.kirmizi);
+                    } else {
+                        pgYaz(ctx, pgIsim(t), xIsim, y + satirH / 2 + isimB * 0.36, isimB, 700, T.yazi, 'left', genislik);
+                    }
+                    const ortaY = y + satirH / 2 + fiyatB * 0.36;
+                    pgYaz(ctx, pgFiyat(t, turGuncelAlisFiyati(t)), xAlis, ortaY, fiyatB, 600, T.yazi, 'right', 200);
+                    pgYaz(ctx, pgFiyat(t, turGuncelSatisFiyati(t)), xSatis, ortaY, fiyatB, 800, T.yazi, 'right', 200);
+                    y += satirH + bosluk;
+                };
+                altin.forEach(satirCiz);
+                if (bolumYuksekligi) {
+                    pgYaz(ctx, 'DÖVİZ', X + 6, y + 40, 28, 800, T.soluk);
+                    y += bolumYuksekligi - bosluk;
+                }
+                doviz.forEach(satirCiz);
+            }
+
+            tuval.toBlob(b => { if (no === pgCizimNo) pgBlob = b; }, 'image/png');
+        }
+
+        function pgSecenekleriCiz() {
+            const secili = new Set(pgDurum.kalemler);
+            document.getElementById('pgTemalar').innerHTML = Object.entries(PG_TEMALAR).map(([k, v]) =>
+                `<button class="na-chip ${pgDurum.tema === k ? 'aktif' : ''}" onclick="pgTemaSec('${k}')">${v.ad}</button>`).join('');
+            document.getElementById('pgAltinlar').innerHTML = Object.keys(TUR_BILGI).map(t =>
+                `<button class="na-chip ${secili.has(t) ? 'aktif' : ''}" onclick="pgKalemDegistir('${t}')">${esc(pgIsim(t))}</button>`).join('');
+            const dovizler = pgDovizKodlari();
+            document.getElementById('pgDovizler').innerHTML = dovizler.length
+                ? dovizler.map(k => `<button class="na-chip ${secili.has(DOVIZ_ON_EK + k) ? 'aktif' : ''}" onclick="pgKalemDegistir('${DOVIZ_ON_EK + k}')">${esc(dovizGorunumAl(k).ad)}</button>`).join('')
+                : '<span style="font-size:12px; color:var(--text-muted);">Döviz kurları yüklenince burada seçilebilir.</span>';
+            const { altin, doviz } = pgSeciliKalemler();
+            document.getElementById('pgSayac').innerText = `(${altin.length + doviz.length}/${PG_EN_FAZLA})`;
+        }
+
+        async function paylasGorselAc() {
+            document.getElementById('pgNot').value = pgDurum.not || '';
+            document.getElementById('pgIpucu').innerText = "WhatsApp'ı seçip “Durumum”a dokunun. Görsel durum ekranı boyutunda (1080×1920).";
+            pgSecenekleriCiz();
+            document.getElementById('paylasGorselModal').style.display = 'block';
+            if (!pgDovizKodlari().length) {
+                dovizGerekirseYenile().then(() => { pgSecenekleriCiz(); pgCiz(); }).catch(() => {});
+            }
+            await pgCiz();
+        }
+        function paylasGorselKapat() {
+            document.getElementById('paylasGorselModal').style.display = 'none';
+        }
+        function pgTemaSec(k) {
+            pgDurum.tema = k; pgDurumKaydet(); pgSecenekleriCiz(); pgCiz();
+        }
+        function pgKalemDegistir(t) {
+            const i = pgDurum.kalemler.indexOf(t);
+            if (i >= 0) pgDurum.kalemler.splice(i, 1);
+            else {
+                const { altin, doviz } = pgSeciliKalemler();
+                if (altin.length + doviz.length >= PG_EN_FAZLA) {
+                    document.getElementById('pgIpucu').innerText = `En fazla ${PG_EN_FAZLA} kalem sığar; önce birini çıkarın.`;
+                    return;
+                }
+                pgDurum.kalemler.push(t);
+            }
+            pgDurumKaydet(); pgSecenekleriCiz(); pgCiz();
+        }
+        function pgNotDegisti(deger) {
+            pgDurum.not = deger; pgDurumKaydet();
+            clearTimeout(pgNotZamanlayici);
+            pgNotZamanlayici = setTimeout(() => { pgNotZamanlayici = null; pgCiz(); }, 200);
+        }
+        function pgBlobAl() {
+            if (pgBlob) return Promise.resolve(pgBlob);
+            return new Promise(coz => document.getElementById('pgTuval').toBlob(coz, 'image/png'));
+        }
+        function blobBase64(blob) {
+            return new Promise((coz, red) => {
+                const r = new FileReader();
+                r.onload = () => coz(String(r.result).split(',')[1]);
+                r.onerror = red;
+                r.readAsDataURL(blob);
+            });
+        }
+
+        async function paylasGorselPaylas(btn) {
+            clearTimeout(pgNotZamanlayici);
+            if (pgNotZamanlayici) { pgNotZamanlayici = null; await pgCiz(); }
+            const blob = await pgBlobAl();
+            const ad = pgDosyaAdi();
+            // 1) Telefonun paylaşım menüsü (Android Chrome, iPhone Safari): WhatsApp → Durumum
+            try {
+                const dosya = new File([blob], ad, { type: 'image/png' });
+                if (navigator.canShare && navigator.canShare({ files: [dosya] })) {
+                    await navigator.share({ files: [dosya] });
+                    return;
+                }
+            } catch (e) { if (e && e.name === 'AbortError') return; }
+            // 2) Uygulama sürümünde paylaşım eklentileri varsa onlar
+            const P = window.Capacitor && window.Capacitor.Plugins;
+            if (P && P.Share && P.Filesystem) {
+                try {
+                    const yazilan = await P.Filesystem.writeFile({ path: ad, data: await blobBase64(blob), directory: 'CACHE' });
+                    await P.Share.share({ files: [yazilan.uri] });
+                    return;
+                } catch (e) { if (/cancel/i.test(String(e && (e.message || e)))) return; }
+            }
+            // 3) Paylaşım yoksa indir
+            dosyaVer(blob, ad);
+            document.getElementById('pgIpucu').innerText = "Bu cihazda doğrudan paylaşım yok; görsel indirildi. WhatsApp → Durum → galeriden seçebilirsiniz.";
+        }
+        async function paylasGorselIndir() {
+            clearTimeout(pgNotZamanlayici);
+            if (pgNotZamanlayici) { pgNotZamanlayici = null; await pgCiz(); }
+            dosyaVer(await pgBlobAl(), pgDosyaAdi());
+        }
+
         // ===== V3: HESAPLAMA ARACI =====
         let hesapSatirlari = [{ id: 1, varlik: 'gram24', miktar: '' }];
         let hesapSayac = 1;
@@ -5974,7 +6302,7 @@
         // sekmeye dön, en sonda çıkış onayı iste.
         // =========================================================
         function acikModalVarMi() {
-            const modalIdleri = ['addModal', 'alarmModal', 'detayModal', 'hedefModal', 'priceConfigModal'];
+            const modalIdleri = ['addModal', 'alarmModal', 'detayModal', 'hedefModal', 'priceConfigModal', 'paylasGorselModal'];
             for (const id of modalIdleri) {
                 const el = document.getElementById(id);
                 if (el && getComputedStyle(el).display === 'block') {
