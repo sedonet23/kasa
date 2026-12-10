@@ -11,7 +11,8 @@
 //   1. Cloudflare → Workers & Pages → Create → Worker → adı: kasam-kaydedici → Deploy
 //   2. Edit code → bu dosyanın tamamını yapıştır → Deploy
 //   3. Settings → Triggers → Cron Triggers → Add → */5 * * * *  (5 dakikada bir)
-//   3b. Settings → Runtime → Compatibility flags → global_fetch_strictly_public (yoksa "error code: 1042")
+//   3b. Settings → Bindings → Add → Service binding → Variable name: ALTIN, Service: kasam-altin-api
+//       (Cloudflare aynı hesaptaki Worker'a düz isteği engeller: "error code: 1042")
 //   4. Deneme: https://kasam-kaydedici.<hesap>.workers.dev adresini açınca bir kez çalışır
 //      ve sonucu gösterir.
 
@@ -45,14 +46,13 @@ function duzMetin(html) {
 }
 
 // Cloudflare aynı hesaptaki başka bir Worker'a (kasam-altin-api) düz fetch'i engeller
-// ("error code: 1042"). Çözüm: Settings → Runtime → Compatibility flags →
-// global_fetch_strictly_public; ya da Settings → Bindings → Service binding ALTIN → kasam-altin-api.
+// ("error code: 1042"). Bu yüzden istek "ALTIN" servis bağlantısı üzerinden gider.
 async function altinGetir(env) {
     const istek = { signal: AbortSignal.timeout(15000) };
     const r = (env && env.ALTIN && env.ALTIN.fetch) ? await env.ALTIN.fetch(ALTIN_API, istek) : await fetch(ALTIN_API, istek);
     const metin = await r.text();
     if (/error code:\s*1042/i.test(metin)) {
-        throw new Error('Altın: Cloudflare Worker\'dan Worker\'a erişimi engelledi (1042). Ayarlar → Runtime → Compatibility flags → global_fetch_strictly_public ekleyin.');
+        throw new Error('Altın: Cloudflare Worker\'dan Worker\'a erişimi engelledi (1042). Settings → Bindings → Service binding ekleyin: ad ALTIN, servis kasam-altin-api.');
     }
     let d;
     try { d = JSON.parse(metin); } catch (e) { throw new Error('Altın: beklenmeyen cevap (HTTP ' + r.status + '): ' + metin.slice(0, 80)); }
