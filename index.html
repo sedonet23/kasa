@@ -34,16 +34,34 @@
         firebase.initializeApp(firebaseConfig);
         const db = firebase.firestore();
 
+        // Firestore tek bir toplu yazımda en fazla 500 işlem kabul eder; uzun listeler
+        // bu sınırı aşınca kayıt sessizce başarısız oluyordu. İşlemler parçalara bölünür.
+        async function topluIslemCalistir(islemler) {
+            const PARCA = 450;
+            for (let i = 0; i < islemler.length; i += PARCA) {
+                const batch = db.batch();
+                islemler.slice(i, i + PARCA).forEach(f => f(batch));
+                await batch.commit();
+            }
+        }
+
+        // item_0, item_1, ... item_10 dokümanları kimliğe göre metin sırasıyla gelir
+        // (item_10, item_2'den önce). Listenin asıl sırası bu numaradır.
+        function itemNumarasi(id) {
+            const n = parseInt(String(id).split('_')[1], 10);
+            return isNaN(n) ? Number.MAX_SAFE_INTEGER : n;
+        }
+
         window.firestoreKaydet = async function(koleksiyon, veriListesi) {
             try {
-                const batch = db.batch();
-                const mevcut = await db.collection(koleksiyon).get();
-                mevcut.forEach(d => batch.delete(d.ref));
-                veriListesi.forEach((item, i) => {
-                    const ref = db.collection(koleksiyon).doc(`item_${i}`);
-                    batch.set(ref, item);
+                const ref = db.collection(koleksiyon);
+                const mevcut = await ref.get();
+                const islemler = [];
+                mevcut.forEach(d => {
+                    if (itemNumarasi(d.id) >= veriListesi.length) islemler.push(b => b.delete(d.ref));
                 });
-                await batch.commit();
+                veriListesi.forEach((item, i) => islemler.push(b => b.set(ref.doc(`item_${i}`), item)));
+                await topluIslemCalistir(islemler);
             } catch (e) {
                 console.error("Firestore kayıt hatası:", e);
             }
@@ -52,12 +70,120 @@
         window.firestoreYukle = async function(koleksiyon) {
             try {
                 const snapshot = await db.collection(koleksiyon).get();
-                const liste = [];
-                snapshot.forEach(d => liste.push(d.data()));
-                return liste;
+                const dokumanlar = [];
+                snapshot.forEach(d => dokumanlar.push(d));
+                dokumanlar.sort((a, b) => itemNumarasi(a.id) - itemNumarasi(b.id));
+                return dokumanlar.map(d => d.data());
             } catch (e) {
                 console.error("Firestore okuma hatası:", e);
                 return null;
+            }
+        };
+
+        // Bir koleksiyondaki tüm dokümanları siler (ör. silinen varlık hesabının geçmişi)
+        window.firestoreKoleksiyonuTemizle = async function(koleksiyon) {
+            try {
+                const mevcut = await db.collection(koleksiyon).get();
+                const islemler = [];
+                mevcut.forEach(d => islemler.push(b => b.delete(d.ref)));
+                await topluIslemCalistir(islemler);
+            } catch (e) {
+                console.error("Firestore koleksiyon temizleme hatası:", e);
+            }
+        };
+
+        // Tek doküman dinleme: başka bir cihazdaki değişiklik anında gelir
+        window.firestoreDocDinle = function(koleksiyon, docId, geriCagir) {
+            try {
+                return db.collection(koleksiyon).doc(docId).onSnapshot(
+                    snap => geriCagir(snap.exists ? snap.data() : null),
+                    e => console.error("Firestore dinleme hatası:", e)
+                );
+            } catch (e) {
+                console.error("Firestore dinleme hatası:", e);
+                return null;
+            }
+        };
+
+        // Tek dokümanı oku-değiştir-yaz (aynı anda iki cihaz yazarsa biri diğerini ezmez)
+        window.firestoreDocGuncelle = async function(koleksiyon, docId, degistir) {
+            const ref = db.collection(koleksiyon).doc(docId);
+            return db.runTransaction(async t => {
+                const snap = await t.get(ref);
+                const yeni = degistir(snap.exists ? snap.data() : null);
+                t.set(ref, yeni);
+                return yeni;
+            });
+        };
+
+        // ===== GÜNLÜK GEÇMİŞ KOLEKSİYONLARI =====
+        // Fiyat ve varlık geçmişi her gün için tek dokümanda tutulur (doküman kimliği
+        // kaydın UTC tarihi, ör. "2026-12-10"; içinde "kayitlar" dizisi). Yeni kayıt
+        // tek yazımla eklenir; eskiden her kayıtta tüm liste silinip yeniden yazılıyordu.
+        function gunAnahtari(zaman) { return String(zaman).slice(0, 10); }
+
+        window.gunlukYukle = async function(koleksiyon, baslangicGun) {
+            try {
+                let sorgu = db.collection(koleksiyon);
+                if (baslangicGun) sorgu = sorgu.where(firebase.firestore.FieldPath.documentId(), '>=', baslangicGun);
+                const snapshot = await sorgu.get();
+                const liste = [];
+                snapshot.forEach(d => {
+                    const kayitlar = d.data().kayitlar;
+                    if (Array.isArray(kayitlar)) kayitlar.forEach(k => { if (k && k.zaman) liste.push(k); });
+                });
+                return liste;
+            } catch (e) {
+                console.error("Firestore günlük geçmiş okuma hatası:", e);
+                return null;
+            }
+        };
+
+        window.gunlukKayitEkle = async function(koleksiyon, kayit) {
+            try {
+                const gun = gunAnahtari(kayit.zaman);
+                await db.collection(koleksiyon).doc(gun).set(
+                    { gun, kayitlar: firebase.firestore.FieldValue.arrayUnion(kayit) },
+                    { merge: true }
+                );
+            } catch (e) {
+                console.error("Firestore günlük kayıt hatası:", e);
+            }
+        };
+
+        window.gunlukKayitSil = async function(koleksiyon, zaman) {
+            try {
+                const ref = db.collection(koleksiyon).doc(gunAnahtari(zaman));
+                await db.runTransaction(async t => {
+                    const snap = await t.get(ref);
+                    if (!snap.exists) return;
+                    const kalan = (snap.data().kayitlar || []).filter(k => k.zaman !== zaman);
+                    if (kalan.length === 0) t.delete(ref);
+                    else t.update(ref, { kayitlar: kalan });
+                });
+            } catch (e) {
+                console.error("Firestore günlük kayıt silme hatası:", e);
+            }
+        };
+
+        // Çok sayıda kaydı günlere bölerek ekler (taşıma ve yedekten geri yükleme için).
+        // Var olan kayıtlarla birleştirir, hiçbir kaydı silmez.
+        window.gunlukTopluEkle = async function(koleksiyon, kayitlar) {
+            const gunler = {};
+            kayitlar.forEach(k => {
+                if (!k || !k.zaman) return;
+                const g = gunAnahtari(k.zaman);
+                (gunler[g] = gunler[g] || []).push(k);
+            });
+            // Her gün ayrı yazılır: bir günün dokümanı yüzlerce kayıt taşıyabildiği için
+            // hepsini tek toplu yazıma koymak istek boyutu sınırını aşabilir.
+            const ref = db.collection(koleksiyon);
+            const gunListesi = Object.keys(gunler);
+            for (let i = 0; i < gunListesi.length; i += 8) {
+                await Promise.all(gunListesi.slice(i, i + 8).map(g => ref.doc(g).set(
+                    { gun: g, kayitlar: firebase.firestore.FieldValue.arrayUnion(...gunler[g]) },
+                    { merge: true }
+                )));
             }
         };
 
@@ -468,6 +594,20 @@
         .filtre-row::-webkit-scrollbar { display: none; }
         .filtre-btn { background: var(--panel-bg); border: 1px solid var(--border); color: var(--text-muted); padding: 4px 10px; border-radius: 20px; font-size: 11px; cursor: pointer; transition: all 0.2s; white-space: nowrap; flex-shrink: 0; }
         .filtre-btn.aktif { background: var(--accent-color); color: #000; border-color: var(--accent-color); font-weight: bold; }
+
+        /* Grafik sayfası: gün gün gruplanmış kayıt geçmişi */
+        .gecmis-tarih { background: var(--input-bg); color: var(--text-color); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-size: 13px; }
+        .gecmis-ozet { font-size: 12px; color: var(--text-muted); margin: -2px 2px 10px; min-height: 15px; }
+        .gecmis-gun { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+        .gecmis-gun-baslik { width: 100%; display: flex; flex-direction: column; gap: 3px; padding: 11px 14px; background: none; border: none; color: var(--text-color); text-align: left; cursor: pointer; font-family: inherit; }
+        .gecmis-gun-satir { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+        .gecmis-gun-tarih { font-size: 14px; font-weight: bold; }
+        .gecmis-gun-ok { display: inline-block; width: 14px; color: var(--accent-color); }
+        .gecmis-gun-adet { font-size: 11px; font-weight: bold; color: var(--text-muted); background: var(--panel-bg); border-radius: 10px; padding: 2px 8px; white-space: nowrap; }
+        .gecmis-gun-bilgi { font-size: 11px; color: var(--text-muted); padding-left: 14px; }
+        .gecmis-gun-icerik { display: flex; flex-direction: column; gap: 8px; padding: 0 10px 10px; }
+        .gecmis-gun-icerik .list-item { background: var(--bg-color); }
+        .gecmis-daha-fazla { width: 100%; padding: 9px; border: 1px dashed var(--border); border-radius: 10px; background: transparent; color: var(--accent-color); font-size: 12px; font-weight: bold; cursor: pointer; }
 
         .toggle-switch { position: relative; width: 44px; height: 24px; }
         .toggle-switch input { display: none; }
@@ -903,6 +1043,7 @@
                         <button class="filtre-btn" onclick="grafikPeriyotSec('haftalik', this)">Haftalık</button>
                         <button class="filtre-btn" onclick="grafikPeriyotSec('aylik', this)">Aylık</button>
                         <button class="filtre-btn" onclick="grafikPeriyotSec('yillik', this)">Yıllık</button>
+                        <button class="filtre-btn" onclick="grafikPeriyotSec('tumu', this)">Tümü</button>
                     </div>
                 </div>
                 <div class="grid-summary" id="fiyatMinMaxKartlari" style="margin-bottom: 12px; grid-template-columns: repeat(2, 1fr);">
@@ -935,13 +1076,19 @@
                     <div id="fiyatTooltip" style="display:none; position:absolute; pointer-events:none; background:var(--card-bg); border:1px solid var(--border); border-radius:8px; padding:6px 10px; font-size:12px; box-shadow:0 2px 8px rgba(0,0,0,0.25); white-space:nowrap; z-index:10;"></div>
                 </div>
                 <div>
-                    <div class="section-header">
+                    <div class="section-header" style="margin-bottom:10px;">
                         <h3 style="margin: 0; font-weight: 500; font-size: 16px;">Kayıt Geçmişi</h3>
                         <div style="display:flex; gap:6px; align-items:center;">
-                            <input type="date" id="fiyatGecmisTarih" onchange="fiyatGecmisListesiniEkranaBas()" style="background:var(--input-bg); color:var(--text-color); border:1px solid var(--border); border-radius:6px; padding:5px 8px; font-size:13px;">
-                            <button class="btn-refresh" onclick="document.getElementById('fiyatGecmisTarih').value=''; fiyatGecmisListesiniEkranaBas();" title="Son 7 günü göster">✖️</button>
+                            <input type="date" id="fiyatGecmisTarih" class="gecmis-tarih" onchange="gecmisTarihSec('fiyat')">
+                            <button class="btn-refresh" onclick="gecmisTarihTemizle('fiyat')" title="Tarih seçimini kaldır">✖️</button>
                         </div>
                     </div>
+                    <div class="filtre-row" id="fiyatGecmisAralikRow">
+                        <button class="filtre-btn aktif" data-aralik="7" onclick="gecmisAralikSec('fiyat', '7')">Son 7 Gün</button>
+                        <button class="filtre-btn" data-aralik="30" onclick="gecmisAralikSec('fiyat', '30')">Son 30 Gün</button>
+                        <button class="filtre-btn" data-aralik="tumu" onclick="gecmisAralikSec('fiyat', 'tumu')">Tüm Kayıtlar</button>
+                    </div>
+                    <div id="fiyatGecmisOzet" class="gecmis-ozet"></div>
                     <div id="fiyatGecmisListesi" class="list-container"></div>
                 </div>
             </div>
@@ -958,6 +1105,7 @@
                         <button class="filtre-btn" onclick="varlikPeriyotSec('haftalik', this)">Haftalık</button>
                         <button class="filtre-btn" onclick="varlikPeriyotSec('aylik', this)">Aylık</button>
                         <button class="filtre-btn" onclick="varlikPeriyotSec('yillik', this)">Yıllık</button>
+                        <button class="filtre-btn" onclick="varlikPeriyotSec('tumu', this)">Tümü</button>
                     </div>
                 </div>
                 <div class="grid-summary" style="margin-bottom: 12px; grid-template-columns: repeat(2, 1fr);">
@@ -976,9 +1124,19 @@
                     <div id="varlikTooltip" style="display:none; position:absolute; pointer-events:none; background:var(--card-bg); border:1px solid var(--border); border-radius:8px; padding:6px 10px; font-size:12px; box-shadow:0 2px 8px rgba(0,0,0,0.25); white-space:nowrap; z-index:10;"></div>
                 </div>
                 <div>
-                    <div class="section-header">
+                    <div class="section-header" style="margin-bottom:10px;">
                         <h3 style="margin: 0; font-weight: 500; font-size: 16px;">Varlık Geçmişi</h3>
+                        <div style="display:flex; gap:6px; align-items:center;">
+                            <input type="date" id="varlikGecmisTarih" class="gecmis-tarih" onchange="gecmisTarihSec('varlik')">
+                            <button class="btn-refresh" onclick="gecmisTarihTemizle('varlik')" title="Tarih seçimini kaldır">✖️</button>
+                        </div>
                     </div>
+                    <div class="filtre-row" id="varlikGecmisAralikRow">
+                        <button class="filtre-btn aktif" data-aralik="7" onclick="gecmisAralikSec('varlik', '7')">Son 7 Gün</button>
+                        <button class="filtre-btn" data-aralik="30" onclick="gecmisAralikSec('varlik', '30')">Son 30 Gün</button>
+                        <button class="filtre-btn" data-aralik="tumu" onclick="gecmisAralikSec('varlik', 'tumu')">Tüm Kayıtlar</button>
+                    </div>
+                    <div id="varlikGecmisOzet" class="gecmis-ozet"></div>
                     <div id="varlikGecmisListesi" class="list-container"></div>
                 </div>
             </div>
@@ -1099,6 +1257,8 @@
         <select id="alTur">
             <option value="gram24s">24A Has — Satış</option>
             <option value="gram24a">24A Has — Alış</option>
+            <option value="gram24_1g_s">24A Gr — Satış</option>
+            <option value="gram24_1g_a">24A Gr — Alış</option>
             <option value="gram22s">22 Ayar Bilezik — Satış</option>
             <option value="gram22a">22 Ayar Bilezik — Alış</option>
             <option value="ceyreks">Çeyrek Altın — Satış</option>
@@ -1139,6 +1299,7 @@
         <select id="hTur">
             <option value="tlDeger">₺ Değer (TL)</option>
             <option value="gram24">24A Has (Gram)</option>
+            <option value="gram24_1g">24A Gr (Gram)</option>
             <option value="gram22">22 Ayar Bilezik (Gram)</option>
             <option value="ceyrek">Çeyrek Altın (Adet)</option>
             <option value="yarim">Yarım Altın (Adet)</option>
@@ -1257,6 +1418,12 @@
             <div><label style="font-size: 11px; color: var(--text-muted);">Alış (TL)</label><input type="number" id="cfg-g24a"></div>
         </div>
 
+        <div style="font-size: 12px; font-weight: bold; color: var(--text-muted); margin: 10px 0 6px;">📌 24A Gr (1 Gram)</div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <div><label style="font-size: 11px; color: var(--text-muted);">Satış (TL)</label><input type="number" id="cfg-g24_1gs"></div>
+            <div><label style="font-size: 11px; color: var(--text-muted);">Alış (TL)</label><input type="number" id="cfg-g24_1ga"></div>
+        </div>
+
         <div style="font-size: 12px; font-weight: bold; color: var(--text-muted); margin: 10px 0 6px;">📌 22 Ayar Bilezik</div>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
             <div><label style="font-size: 11px; color: var(--text-muted);">Satış (TL)</label><input type="number" id="cfg-g22s"></div>
@@ -1332,6 +1499,13 @@
         let sahiplerListesi = [{ id: 'default', isim: 'Benim Varlığım' }];
         let aktifSahipId = 'default';
 
+        // Kullanıcı metnini (hesap adı, not) HTML'e güvenle yazmak için
+        function esc(metin) {
+            return String(metin == null ? '' : metin)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
         function sahipAnahtari(taban) {
             return aktifSahipId === 'default' ? taban : (taban + '__' + aktifSahipId);
         }
@@ -1341,10 +1515,11 @@
         function aktifSahipBul() {
             return sahiplerListesi.find(s => s.id === aktifSahipId) || sahiplerListesi[0];
         }
+        let sahiplerYereldeKayitli = false; // bu cihazda daha önce hesap eklendi/düzenlendi mi
         function sahiplerYukle() {
             try {
                 const p = JSON.parse(localStorage.getItem('kasam_sahipler'));
-                if (Array.isArray(p) && p.length > 0) sahiplerListesi = p;
+                if (Array.isArray(p) && p.length > 0) { sahiplerListesi = p; sahiplerYereldeKayitli = true; }
             } catch (e) {}
             const kayitliAktif = localStorage.getItem('kasam_aktif_sahip');
             if (kayitliAktif && sahiplerListesi.some(s => s.id === kayitliAktif)) aktifSahipId = kayitliAktif;
@@ -1352,6 +1527,75 @@
         }
         function sahiplerKaydet() {
             localStorage.setItem('kasam_sahipler', JSON.stringify(sahiplerListesi));
+            sahiplerYereldeKayitli = true;
+        }
+
+        // ----- Varlık hesapları tüm cihazlarda ortak -----
+        // Hesap listesi Firestore'da "ayarlar/sahipler" dokümanında tutulur:
+        // { liste: [{id, isim}], silinenler: [id] }. "silinenler", bir cihazda silinen
+        // hesabın eski veriyi taşıyan başka bir cihazdan geri gelmesini önler.
+        const SAHIP_DOC = ['ayarlar', 'sahipler'];
+        let sahipBulutDinleyici = null;
+        let sahipBulutIlkEsitlemeYapildi = false;
+
+        async function sahipBulutaYaz(islem) {
+            if (!window.firestoreDocGuncelle) return null;
+            return window.firestoreDocGuncelle(SAHIP_DOC[0], SAHIP_DOC[1], mevcut => {
+                const d = (mevcut && Array.isArray(mevcut.liste))
+                    ? { liste: mevcut.liste.slice(), silinenler: (mevcut.silinenler || []).slice() }
+                    : { liste: sahiplerListesi.map(s => ({ id: s.id, isim: s.isim })), silinenler: [] };
+                islem(d);
+                d.guncelleme = new Date().toISOString();
+                return d;
+            });
+        }
+
+        function sahipBulutVerisiniUygula(veri) {
+            if (!veri || !Array.isArray(veri.liste)) return;
+            const silinen = new Set(veri.silinenler || []);
+            const liste = veri.liste
+                .filter(s => s && s.id && !silinen.has(s.id))
+                .map(s => ({ id: s.id, isim: s.isim || 'İsimsiz' }));
+            if (liste.length === 0) return;
+            if (JSON.stringify(liste) === JSON.stringify(sahiplerListesi)) return;
+
+            sahiplerListesi = liste;
+            sahiplerKaydet();
+            if (!sahiplerListesi.some(s => s.id === aktifSahipId)) {
+                sahipSec(sahiplerListesi[0].id);
+            } else {
+                sahipBaslikGuncelle();
+            }
+            const modal = document.getElementById('sahipModal');
+            if (modal && modal.style.display === 'block') sahipListesiniEkranaBas();
+        }
+
+        function sahipBulutEsitlemeBaslat() {
+            if (sahipBulutDinleyici || !window.firestoreDocDinle) return;
+            sahipBulutDinleyici = window.firestoreDocDinle(SAHIP_DOC[0], SAHIP_DOC[1], async veri => {
+                if (!sahipBulutIlkEsitlemeYapildi) {
+                    sahipBulutIlkEsitlemeYapildi = true;
+                    // Bu cihazda olup bulutta olmayan hesapları (bu özellikten önce eklenmiş
+                    // olanları) buluta ekle. Hiç düzenlenmemiş yeni kurulumdaki varsayılan
+                    // "Benim Varlığım" buluttaki listeye karıştırılmaz.
+                    const silinen = new Set((veri && veri.silinenler) || []);
+                    const bulutIdleri = new Set(((veri && veri.liste) || []).map(s => s.id));
+                    const eksikler = (!veri || sahiplerYereldeKayitli)
+                        ? sahiplerListesi.filter(s => !bulutIdleri.has(s.id) && !silinen.has(s.id))
+                        : [];
+                    if (!veri || eksikler.length > 0) {
+                        try {
+                            await sahipBulutaYaz(d => {
+                                eksikler.forEach(s => {
+                                    if (!d.liste.some(x => x.id === s.id)) d.liste.push({ id: s.id, isim: s.isim });
+                                });
+                            });
+                        } catch (e) { console.warn('Varlık hesapları buluta yazılamadı:', e); }
+                        return; // yazım yeni bir anlık görüntü tetikler, liste orada uygulanır
+                    }
+                }
+                sahipBulutVerisiniUygula(veri);
+            });
         }
         function sahipBaslikGuncelle() {
             const sahip = aktifSahipBul();
@@ -1373,14 +1617,14 @@
             const cont = document.getElementById('sahipListesiKapsayici');
             if (!cont) return;
             cont.innerHTML = sahiplerListesi.map(s => `
-                <div class="sahip-listesi-item ${s.id === aktifSahipId ? 'aktif' : ''}" onclick="sahipSec('${s.id}')">
-                    <div class="sahip-listesi-isim">${s.id === aktifSahipId ? '✅' : '👤'} ${s.isim}</div>
+                <div class="sahip-listesi-item ${s.id === aktifSahipId ? 'aktif' : ''}" onclick="sahipSec('${esc(s.id)}')">
+                    <div class="sahip-listesi-isim">${s.id === aktifSahipId ? '✅' : '👤'} ${esc(s.isim)}</div>
                     <div>
-                        <button class="sahip-listesi-aksiyon" onclick="event.stopPropagation(); sahipYenidenAdlandir('${s.id}')" title="Yeniden adlandır">&#9999;&#65039;</button>
-                        ${sahiplerListesi.length > 1 ? `<button class="sahip-listesi-aksiyon sil" onclick="event.stopPropagation(); sahipSil('${s.id}')" title="Sil">&#128465;&#65039;</button>` : ''}
+                        <button class="sahip-listesi-aksiyon" onclick="event.stopPropagation(); sahipYenidenAdlandir('${esc(s.id)}')" title="Yeniden adlandır">&#9999;&#65039;</button>
+                        ${sahiplerListesi.length > 1 ? `<button class="sahip-listesi-aksiyon sil" onclick="event.stopPropagation(); sahipSil('${esc(s.id)}')" title="Sil">&#128465;&#65039;</button>` : ''}
                     </div>
                 </div>
-            `).join('');
+            `).join('') + `<div style="font-size:11px; color:var(--text-muted); margin-top:4px;">☁️ Hesaplar tüm cihazlarınızda ortak görünür.</div>`;
         }
 
         function sahipIdUret() {
@@ -1395,6 +1639,9 @@
             sahiplerListesi.push(yeniSahip);
             sahiplerKaydet();
             input.value = '';
+            sahipBulutaYaz(d => {
+                if (!d.liste.some(s => s.id === yeniSahip.id)) d.liste.push({ id: yeniSahip.id, isim });
+            }).catch(e => console.warn('Hesap buluta eklenemedi:', e));
             sahipSec(yeniSahip.id);
         }
 
@@ -1407,6 +1654,11 @@
             sahiplerKaydet();
             sahipBaslikGuncelle();
             sahipListesiniEkranaBas();
+            sahipBulutaYaz(d => {
+                const s = d.liste.find(x => x.id === id);
+                if (s) s.isim = sahip.isim;
+                else if (!d.silinenler.includes(id)) d.liste.push({ id, isim: sahip.isim });
+            }).catch(e => console.warn('Hesap adı buluta yazılamadı:', e));
         }
 
         async function sahipSil(id) {
@@ -1417,15 +1669,23 @@
 
             localStorage.removeItem(id === 'default' ? 'kasam_portfoy' : ('kasam_portfoy__' + id));
             localStorage.removeItem(id === 'default' ? 'kasam_hedefler' : ('kasam_hedefler__' + id));
+            localStorage.removeItem(id === 'default' ? 'kasam_varlik_gecmisi' : ('kasam_varlik_gecmisi__' + id));
             try {
                 if (window.firestoreKaydet) {
                     await window.firestoreKaydet(id === 'default' ? 'portfoy' : ('portfoy_' + id), []);
                     await window.firestoreKaydet(id === 'default' ? 'hedefler' : ('hedefler_' + id), []);
                 }
+                if (window.firestoreKoleksiyonuTemizle) {
+                    await window.firestoreKoleksiyonuTemizle(id === 'default' ? 'varlikGunluk' : ('varlikGunluk_' + id));
+                }
             } catch (e) { console.warn('Firestore sahip silme hatası:', e); }
 
             sahiplerListesi = sahiplerListesi.filter(s => s.id !== id);
             sahiplerKaydet();
+            sahipBulutaYaz(d => {
+                d.liste = d.liste.filter(s => s.id !== id);
+                if (!d.silinenler.includes(id)) d.silinenler.push(id);
+            }).catch(e => console.warn('Hesap silme buluta yazılamadı:', e));
 
             if (aktifSahipId === id) {
                 await sahipSec(sahiplerListesi[0].id);
@@ -1456,6 +1716,14 @@
 
             listeyiEkranaBas();
             hedefListesiniEkranaBas();
+
+            // Varlık değeri geçmişi her hesabın kendine ait; hesap değişince onu da yükle
+            varlikGecmisiniYukle().then(() => {
+                if (document.getElementById('pageButce').classList.contains('active-page')) {
+                    varlikGrafikCiz();
+                    varlikGecmisListesiniEkranaBas();
+                }
+            });
 
             try {
                 const [portfoyData, hedefData] = await Promise.all([
@@ -1562,6 +1830,7 @@
         async function hafizadanVeriYukle() {
             temaYukle();
             sahiplerYukle();
+            sahipBulutEsitlemeBaslat();
 
             // 1. ADIM: localStorage'dan aninda goster (sifir bekleme)
             try { const p = JSON.parse(localStorage.getItem("kasam_son_fiyatlar")); if (p && p.gram24s > 0) canliFiyatlar = p; } catch(e) {}
@@ -1746,7 +2015,7 @@
 
                 // Anlık renk flash
                 if (eskiFiyat > 0 && yeniFiyat !== eskiFiyat) {
-                    el.style.transition = 'color 0.s';
+                    el.style.transition = 'color 0.3s';
                     el.style.color = yeniFiyat > eskiFiyat ? '#22c55e' : '#ef4444';
                     setTimeout(() => { el.style.color = ''; }, 1500);
                 }
@@ -1763,6 +2032,8 @@
         function fiyatAyarlariniAc() {
             document.getElementById("cfg-g24s").value = canliFiyatlar.gram24s;
             document.getElementById("cfg-g24a").value = canliFiyatlar.gram24a;
+            document.getElementById("cfg-g24_1gs").value = canliFiyatlar.gram24_1g_s || '';
+            document.getElementById("cfg-g24_1ga").value = canliFiyatlar.gram24_1g_a || '';
             document.getElementById("cfg-g22s").value = canliFiyatlar.gram22s;
             document.getElementById("cfg-g22a").value = canliFiyatlar.gram22a;
             document.getElementById("cfg-ceyreks").value = canliFiyatlar.ceyreks;
@@ -1785,9 +2056,12 @@
             const yarima = Math.round(parseFloat(document.getElementById("cfg-yarima").value));
             const atas = Math.round(parseFloat(document.getElementById("cfg-atas").value));
             const ataa = Math.round(parseFloat(document.getElementById("cfg-ataa").value));
+            // 24A Gr alanları boş bırakılırsa mevcut değer korunur (eskiden sıfırlanıyordu)
+            const g1s = Math.round(parseFloat(document.getElementById("cfg-g24_1gs").value)) || canliFiyatlar.gram24_1g_s || 0;
+            const g1a = Math.round(parseFloat(document.getElementById("cfg-g24_1ga").value)) || canliFiyatlar.gram24_1g_a || 0;
 
             if (g24s > 0 && ceyreks > 0 && atas > 0) {
-                canliFiyatlar = { gram24s: g24s, gram24a: g24a, gram22s: g22s, gram22a: g22a, ceyreks, ceyreka, yarims, yarima, atas, ataa };
+                canliFiyatlar = { gram24s: g24s, gram24a: g24a, gram24_1g_s: g1s, gram24_1g_a: g1a, gram22s: g22s, gram22a: g22a, ceyreks, ceyreka, yarims, yarima, atas, ataa };
                 localStorage.setItem("kasam_son_fiyatlar", JSON.stringify(canliFiyatlar));
                 localStorage.setItem("kasam_son_fiyat_zamani", new Date().toISOString());
                 fiyatlariEkranaYaz();
@@ -2277,6 +2551,12 @@
             return (type === "gram24" || type === "gram24_1g" || type === "gram22") ? "Gram" : "Adet";
         }
 
+        // YARDIMCI: İşlemin birim fiyatı (kayıttaki birim fiyat, yoksa tutar / miktar)
+        function kayitBirimFiyati(item) {
+            if (item.unitPrice > 0) return item.unitPrice;
+            return item.amount > 0 ? Math.round(item.cost / item.amount) : 0;
+        }
+
         // YARDIMCI: Tur bilgisi ve net poz1syon hesaplama (Varlik Ozeti ve ozet kartlar icin paylasilir)
         const TUR_BILGI = {
             gram24:  { isim: "24A Has", birim: "Gram" },
@@ -2379,6 +2659,12 @@
                     etiket = `<span style="font-size:10px; color:var(--accent-color); font-weight:bold;">&#128228; SATIŞ</span>`;
                 }
 
+                const birimFiyat = kayitBirimFiyati(item);
+                const kisaBirim = miktarBirimi(item.type) === 'Gram' ? 'gr' : 'adet';
+                const fiyatSatiri = islem === "alis"
+                    ? `Alış fiyatı <b style="color:var(--text-color);">₺${birimFiyat.toLocaleString('tr-TR')}</b>/${kisaBirim}`
+                    : `Satış fiyatı <b style="color:var(--text-color);">₺${birimFiyat.toLocaleString('tr-TR')}</b>/${kisaBirim}`;
+
                 const itemHtml = `
                     <div class="list-item" onclick="detayGoster(${index})" style="cursor:pointer;">
                         <div class="item-left">
@@ -2386,7 +2672,8 @@
                             <div>
                                 <div style="display:flex; align-items:center; gap:6px;">${etiket}</div>
                                 <div class="item-details-title">${isim}</div>
-                                <div class="item-details-sub">${item.amount.toString().replace('.', ',')} ${miktarBirimi(item.type)} &bull; ${item.note.toUpperCase()} &bull; ${item.date || ''}</div>
+                                <div class="item-details-sub">${item.amount.toString().replace('.', ',')} ${miktarBirimi(item.type)} &bull; ${esc((item.note || '').toLocaleUpperCase('tr-TR'))} &bull; ${item.date || ''}</div>
+                                <div class="item-details-sub">${fiyatSatiri}</div>
                             </div>
                         </div>
                         <div class="item-right">
@@ -2465,7 +2752,8 @@
                 const guncelAlisDegeri = net * guncelAlisFiyati;
                 const guncelSatisDegeri = net * guncelSatisFiyati;
                 const guncelDeger = guncelAlisDegeri;
-                toplamGuncelDeger += guncelDeger;
+                // Satış toplamı ve üst kartlar gibi, eksiye düşen (fazla satılmış) türü toplama katma
+                if (net > 0) toplamGuncelDeger += guncelDeger;
 
                 const maliyet = ozet[t].maliyet;
                 const karZarar = guncelDeger - maliyet;
@@ -2481,6 +2769,7 @@
                             <div>
                                 <div class="item-details-title">${TUR_BILGI[t].isim}</div>
                                 <div class="item-details-sub">${miktarStr} ${TUR_BILGI[t].birim} &bull; Alış ₺${guncelAlisFiyati.toLocaleString('tr-TR')} · Satış ₺${guncelSatisFiyati.toLocaleString('tr-TR')}</div>
+                                ${maliyet > 0 && net > 0 ? `<div class="item-details-sub">Ort. alış fiyatı <b style="color:var(--text-color);">₺${Math.round(maliyet / net).toLocaleString('tr-TR')}</b>/${TUR_BILGI[t].birim === 'Gram' ? 'gr' : 'adet'}</div>` : ''}
                             </div>
                         </div>
                         <div class="item-right">
@@ -2537,7 +2826,7 @@
             else if (item.type === "ata")    { isim = "Ata Lira"; guncelAlisFiyati = canliFiyatlar.ataa; }
 
             const islem = item.islem || "alis";
-            const birimFiyat = item.unitPrice > 0 ? item.unitPrice : (item.amount > 0 ? Math.round(item.cost / item.amount) : 0);
+            const birimFiyat = kayitBirimFiyati(item);
 
             let detayIcerik = "";
             if (islem === "alis") {
@@ -2577,7 +2866,7 @@
                         </div>
                         <div class="detay-kart" style="grid-column: span 2; text-align:left;">
                             <div class="detay-kart-label">NOT / AÇIKLAMA</div>
-                            <div style="font-size:14px; font-weight:500;">${item.note || '-'}</div>
+                            <div style="font-size:14px; font-weight:500;">${esc(item.note || '-')}</div>
                         </div>
                     </div>
                 `;
@@ -2602,7 +2891,7 @@
                         </div>
                         <div class="detay-kart" style="grid-column: span 2; text-align:left;">
                             <div class="detay-kart-label">NOT / AÇIKLAMA</div>
-                            <div style="font-size:14px; font-weight:500;">${item.note || '-'}</div>
+                            <div style="font-size:14px; font-weight:500;">${esc(item.note || '-')}</div>
                         </div>
                     </div>
                 `;
@@ -2745,25 +3034,118 @@
             ata:    { isim: 'Tam Altın',      alis: 'ataa',    satis: 'atas' }
         };
 
-        // Fiyat geçmişini yükle (Firestore + localStorage)
+        // ===== GEÇMİŞ KAYITLARI: fiyat ve varlık için ortak altyapı =====
+        // Bulutta her gün tek doküman ("fiyatGunluk", "varlikGunluk[_hesap]").
+        // Açılışta son GECMIS_ILK_GUN gün çekilir; "Tüm Kayıtlar", "Yıllık" ve "Tümü"
+        // seçilince geri kalanı yüklenir. Cihazda yalnızca son günler önbellekte tutulur
+        // (localStorage dolunca diğer veriler de kaydedilemiyordu).
+        const GECMIS_ILK_GUN = 35;
+        const gecmisTamYuklendi = { fiyat: false, varlik: false };
+        const gecmisTamYukleniyor = { fiyat: null, varlik: null };
+
+        function gecmisAyar(tip) {
+            if (tip === 'fiyat') {
+                return { kol: 'fiyatGunluk', eskiKol: 'fiyatGecmisi', yerel: 'kasam_fiyat_gecmisi', goc: 'kasam_goc_fiyat_v2' };
+            }
+            return {
+                kol: sahipKoleksiyonAdi('varlikGunluk'),
+                // Eski sürümde varlık geçmişi tek ortak listeydi; varsayılan hesaba taşınır
+                eskiKol: aktifSahipId === 'default' ? 'varlikGecmisi' : null,
+                yerel: sahipAnahtari('kasam_varlik_gecmisi'),
+                goc: sahipAnahtari('kasam_goc_varlik_v2')
+            };
+        }
+
+        function gunOnceAnahtari(gun) {
+            return new Date(Date.now() - gun * 86400000).toISOString().slice(0, 10);
+        }
+
+        function gecmisBirlestir(...listeler) {
+            const harita = new Map();
+            listeler.forEach(l => (l || []).forEach(k => { if (k && k.zaman) harita.set(k.zaman, k); }));
+            return Array.from(harita.values()).sort((a, b) => new Date(a.zaman) - new Date(b.zaman));
+        }
+
+        function gecmisYerelOku(anahtar) {
+            try {
+                const p = JSON.parse(localStorage.getItem(anahtar));
+                return Array.isArray(p) ? p.sort((a, b) => new Date(a.zaman) - new Date(b.zaman)) : [];
+            } catch (e) { return []; }
+        }
+
+        function gecmisYerelKaydet(anahtar, liste) {
+            const sinir = Date.now() - GECMIS_ILK_GUN * 86400000;
+            const son = liste.filter(k => new Date(k.zaman).getTime() >= sinir);
+            for (const ust of [6000, 2000, 500]) {
+                try { localStorage.setItem(anahtar, JSON.stringify(son.slice(-ust))); return; } catch (e) {}
+            }
+        }
+
+        // İki cihaz aynı anda açıkken aynı fiyat değişimini ikisi de kaydedebilir;
+        // 10 dakika içindeki birebir aynı otomatik kayıtlardan biri gösterilir.
+        function fiyatGecmisiTekillestir(liste) {
+            const sonuc = [];
+            liste.forEach(k => {
+                const onceki = sonuc[sonuc.length - 1];
+                if (onceki && !k.manuel && !onceki.manuel &&
+                    (new Date(k.zaman) - new Date(onceki.zaman)) < 10 * 60000 &&
+                    FIYAT_ANAHTARLARI.every(a => (k[a] || 0) === (onceki[a] || 0))) return;
+                sonuc.push(k);
+            });
+            return sonuc;
+        }
+
+        // Kayıtları buluttan getirir. Bir cihazda ilk kez çalışınca eski düzendeki
+        // (item_0, item_1... dokümanları) ve cihazdaki kayıtları yeni düzene taşır.
+        async function gecmisKayitlariniGetir(tip) {
+            const ayar = gecmisAyar(tip);
+            const yerel = gecmisYerelOku(ayar.yerel);
+            if (!window.gunlukYukle) return { liste: yerel, bulut: false };
+            try {
+                if (!localStorage.getItem(ayar.goc)) {
+                    const eski = ayar.eskiKol ? await window.firestoreYukle(ayar.eskiKol) : [];
+                    if (eski === null) throw new Error('Eski geçmiş okunamadı');
+                    const tasinacak = gecmisBirlestir(eski, yerel);
+                    if (tasinacak.length > 0) await window.gunlukTopluEkle(ayar.kol, tasinacak);
+                    localStorage.setItem(ayar.goc, '1');
+                }
+                const baslangic = gecmisTamYuklendi[tip] ? null : gunOnceAnahtari(GECMIS_ILK_GUN);
+                const bulut = await window.gunlukYukle(ayar.kol, baslangic);
+                if (bulut === null) return { liste: yerel, bulut: false };
+                return { liste: gecmisBirlestir(bulut), bulut: true };
+            } catch (e) {
+                console.warn('Geçmiş buluttan alınamadı (' + tip + '):', e);
+                return { liste: yerel, bulut: false };
+            }
+        }
+
+        // Açılışta yüklenmeyen eski günleri de getirir (bir oturumda bir kez)
+        async function gecmisTamaminiYukle(tip) {
+            if (gecmisTamYuklendi[tip]) return;
+            if (!gecmisTamYukleniyor[tip]) {
+                gecmisTamYukleniyor[tip] = (async () => {
+                    const sahip = aktifSahipId;
+                    const bulut = window.gunlukYukle ? await window.gunlukYukle(gecmisAyar(tip).kol, null) : null;
+                    if (bulut === null) return;
+                    if (tip === 'fiyat') {
+                        fiyatGecmisi = fiyatGecmisiTekillestir(gecmisBirlestir(bulut, fiyatGecmisi));
+                    } else {
+                        if (sahip !== aktifSahipId) return;
+                        varlikGecmisi = gecmisBirlestir(bulut, varlikGecmisi);
+                    }
+                    gecmisTamYuklendi[tip] = true;
+                })().finally(() => { gecmisTamYukleniyor[tip] = null; });
+            }
+            return gecmisTamYukleniyor[tip];
+        }
+
+        // Fiyat geçmişini yükle
         let fiyatGecmisiYuklendi = false;
         async function fiyatGecmisiniYukle() {
-            try {
-                if (window.firestoreYukle) {
-                    const data = await window.firestoreYukle("fiyatGecmisi");
-                    if (data && data.length > 0) {
-                        fiyatGecmisi = data.sort((a, b) => new Date(a.zaman) - new Date(b.zaman));
-                        localStorage.setItem("kasam_fiyat_gecmisi", JSON.stringify(fiyatGecmisi));
-                        fiyatGecmisiYuklendi = true;
-                        return;
-                    }
-                }
-            } catch (e) { console.warn("Fiyat geçmişi Firestore'dan yuklenemedi:", e); }
-
-            const yerel = localStorage.getItem("kasam_fiyat_gecmisi");
-            if (yerel) {
-                try { fiyatGecmisi = JSON.parse(yerel); } catch (e) { fiyatGecmisi = []; }
-            }
+            fiyatGecmisi = gecmisYerelOku('kasam_fiyat_gecmisi');
+            const { liste, bulut } = await gecmisKayitlariniGetir('fiyat');
+            fiyatGecmisi = fiyatGecmisiTekillestir(liste);
+            if (bulut) gecmisYerelKaydet('kasam_fiyat_gecmisi', fiyatGecmisi);
             fiyatGecmisiYuklendi = true;
         }
 
@@ -2777,12 +3159,10 @@
 
             fiyatGecmisi.push(kayit);
 
-            localStorage.setItem("kasam_fiyat_gecmisi", JSON.stringify(fiyatGecmisi));
+            gecmisYerelKaydet("kasam_fiyat_gecmisi", fiyatGecmisi);
             localStorage.setItem("kasam_son_grafik_kayit", new Date().toISOString());
 
-            try {
-                if (window.firestoreKaydet) await window.firestoreKaydet("fiyatGecmisi", fiyatGecmisi);
-            } catch (e) { console.warn("Fiyat geçmişi Firestore'a kaydedilemedi:", e); }
+            if (window.gunlukKayitEkle) await window.gunlukKayitEkle('fiyatGunluk', kayit);
 
             if (document.getElementById('pageButce').classList.contains('active-page')) {
                 fiyatGrafikCiz();
@@ -2804,15 +3184,11 @@
             if (!confirm('Bu kaydı silmek istediğinize emin misiniz?')) return;
 
             fiyatGecmisi = fiyatGecmisi.filter(k => k.zaman !== zamanStr);
-
-            localStorage.setItem("kasam_fiyat_gecmisi", JSON.stringify(fiyatGecmisi));
-
-            try {
-                if (window.firestoreKaydet) await window.firestoreKaydet("fiyatGecmisi", fiyatGecmisi);
-            } catch (e) { console.warn("Fiyat geçmişi Firestore'a kaydedilemedi:", e); }
-
+            gecmisYerelKaydet("kasam_fiyat_gecmisi", fiyatGecmisi);
             fiyatGrafikCiz();
             fiyatGecmisListesiniEkranaBas();
+
+            if (window.gunlukKayitSil) await window.gunlukKayitSil('fiyatGunluk', zamanStr);
         }
 
         // Fiyat değişikliği kontrolü: son kayıtla canlı fiyatı karşılaştırır,
@@ -2839,18 +3215,23 @@
             const baslikEl = document.getElementById('fiyatGrafikBaslik');
             if (baslikEl) baslikEl.innerText = `📊 ${GRAFIK_TUR_BILGI[tur].isim} - Alış/Satış`;
             fiyatGrafikCiz();
+            fiyatGecmisListesiniEkranaBas(); // gün başlıklarındaki aralık seçili türe göre
         }
 
-        // Grafik periyodu değiştirme (Günlük / Haftalık)
+        // Grafik periyodu değiştirme (Günlük / Haftalık / Aylık / Yıllık / Tümü)
         function grafikPeriyotSec(periyot, btn) {
             seciliGrafikPeriyot = periyot;
             document.getElementById('grafikPeriyotRow').querySelectorAll('.filtre-btn').forEach(b => b.classList.remove('aktif'));
             if (btn) btn.classList.add('aktif');
             fiyatGrafikCiz();
+            if ((periyot === 'yillik' || periyot === 'tumu') && !gecmisTamYuklendi.fiyat) {
+                gecmisTamaminiYukle('fiyat').then(() => { fiyatGrafikCiz(); fiyatGecmisListesiniEkranaBas(); });
+            }
         }
 
         // Seçili periyoda göre veri filtrele
         function grafikVerisiniGetir() {
+            if (seciliGrafikPeriyot === 'tumu') return fiyatGecmisi.slice();
             const simdi = Date.now();
             let baslangic;
             if (seciliGrafikPeriyot === 'yillik') {
@@ -3126,69 +3507,204 @@
             }, { passive: false });
         }
 
-        // Kayıt geçmişi listesini ekrana bas
-        function fiyatGecmisListesiniEkranaBas() {
-            const container = document.getElementById('fiyatGecmisListesi');
+        // ===== KAYIT GEÇMİŞİ LİSTESİ (fiyat + varlık ortak) =====
+        // Kayıtlar gün gün gruplanır; "Tüm Kayıtlar" ile ilk kayda kadar her gün
+        // görülebilir. Gün başlığına dokununca o günün kayıtları açılır, kalabalık
+        // günlerde "Daha fazla göster" ile parça parça listelenir.
+        const GECMIS_SAYFA = 30;
+        const gecmisListeDurumu = {
+            fiyat:  { aralik: '7', acikGunler: new Set(), elleDegisti: false, gosterilen: {} },
+            varlik: { aralik: '7', acikGunler: new Set(), elleDegisti: false, gosterilen: {} }
+        };
+        const GECMIS_ELEMAN = {
+            fiyat:  { liste: 'fiyatGecmisListesi',  ozet: 'fiyatGecmisOzet',  tarih: 'fiyatGecmisTarih',  aralik: 'fiyatGecmisAralikRow' },
+            varlik: { liste: 'varlikGecmisListesi', ozet: 'varlikGecmisOzet', tarih: 'varlikGecmisTarih', aralik: 'varlikGecmisAralikRow' }
+        };
+
+        function yerelGunAnahtari(zaman) {
+            const t = new Date(zaman);
+            return t.getFullYear() + '-' + (t.getMonth() + 1).toString().padStart(2, '0') + '-' + t.getDate().toString().padStart(2, '0');
+        }
+        function saatMetni(zaman) {
+            const t = new Date(zaman);
+            return t.getHours().toString().padStart(2, '0') + ':' + t.getMinutes().toString().padStart(2, '0');
+        }
+        function gunBasligiMetni(gun) {
+            const [y, a, g] = gun.split('-').map(Number);
+            const t = new Date(y, a - 1, g);
+            const bugun = yerelGunAnahtari(new Date());
+            const dun = yerelGunAnahtari(new Date(Date.now() - 86400000));
+            const ek = gun === bugun ? 'Bugün' : gun === dun ? 'Dün' : t.toLocaleDateString('tr-TR', { weekday: 'long' });
+            return `${g.toString().padStart(2, '0')}.${a.toString().padStart(2, '0')}.${y} · ${ek}`;
+        }
+
+        function gecmisKaynagi(tip) { return tip === 'fiyat' ? fiyatGecmisi : varlikGecmisi; }
+
+        function gecmisAralikSec(tip, aralik) {
+            const durum = gecmisListeDurumu[tip];
+            durum.aralik = aralik;
+            durum.acikGunler = new Set();
+            durum.elleDegisti = false;
+            const tarihEl = document.getElementById(GECMIS_ELEMAN[tip].tarih);
+            if (tarihEl) tarihEl.value = '';
+            gecmisListesiniCiz(tip);
+            if (aralik === 'tumu' && !gecmisTamYuklendi[tip]) {
+                gecmisTamaminiYukle(tip).then(() => gecmisListesiniCiz(tip));
+            }
+        }
+
+        function gecmisTarihSec(tip) {
+            const durum = gecmisListeDurumu[tip];
+            durum.acikGunler = new Set();
+            durum.elleDegisti = false;
+            gecmisListesiniCiz(tip);
+            const secili = document.getElementById(GECMIS_ELEMAN[tip].tarih).value;
+            // Açılışta yüklenen günlerden daha eski bir gün seçildiyse eskileri de getir
+            if (secili && !gecmisTamYuklendi[tip] && secili < yerelGunAnahtari(Date.now() - GECMIS_ILK_GUN * 86400000)) {
+                gecmisTamaminiYukle(tip).then(() => gecmisListesiniCiz(tip));
+            }
+        }
+
+        function gecmisTarihTemizle(tip) {
+            document.getElementById(GECMIS_ELEMAN[tip].tarih).value = '';
+            gecmisTarihSec(tip);
+        }
+
+        function gecmisGunAcKapat(tip, gun) {
+            const durum = gecmisListeDurumu[tip];
+            if (!durum.elleDegisti) {
+                // İlk dokunuşta, varsayılan olarak açık duran günü de hesaba kat
+                durum.acikGunler = new Set(gecmisVarsayilanAcikGunler(tip));
+                durum.elleDegisti = true;
+            }
+            if (durum.acikGunler.has(gun)) durum.acikGunler.delete(gun); else durum.acikGunler.add(gun);
+            gecmisListesiniCiz(tip);
+        }
+
+        function gecmisDahaFazla(tip, gun) {
+            const durum = gecmisListeDurumu[tip];
+            durum.gosterilen[gun] = (durum.gosterilen[gun] || GECMIS_SAYFA) + 50;
+            gecmisListesiniCiz(tip);
+        }
+
+        function gecmisFiltreliKayitlar(tip) {
+            const durum = gecmisListeDurumu[tip];
+            const kaynak = gecmisKaynagi(tip);
+            const tarihEl = document.getElementById(GECMIS_ELEMAN[tip].tarih);
+            const seciliTarih = tarihEl ? tarihEl.value : '';
+            if (seciliTarih) return { kayitlar: kaynak.filter(k => yerelGunAnahtari(k.zaman) === seciliTarih), seciliTarih };
+            if (durum.aralik === 'tumu') return { kayitlar: kaynak, seciliTarih };
+            const sinir = Date.now() - parseInt(durum.aralik, 10) * 86400000;
+            return { kayitlar: kaynak.filter(k => new Date(k.zaman).getTime() >= sinir), seciliTarih };
+        }
+
+        function gecmisVarsayilanAcikGunler(tip) {
+            const { kayitlar, seciliTarih } = gecmisFiltreliKayitlar(tip);
+            if (seciliTarih) return [seciliTarih];
+            return kayitlar.length ? [yerelGunAnahtari(kayitlar[kayitlar.length - 1].zaman)] : [];
+        }
+
+        function gecmisListesiniCiz(tip) {
+            const el = GECMIS_ELEMAN[tip];
+            const container = document.getElementById(el.liste);
             if (!container) return;
-            container.innerHTML = '';
+            const durum = gecmisListeDurumu[tip];
+            const { kayitlar, seciliTarih } = gecmisFiltreliKayitlar(tip);
 
-            const tarihInput = document.getElementById('fiyatGecmisTarih');
-            const seciliTarih = tarihInput ? tarihInput.value : '';
+            // Aralık düğmeleri: tarih seçiliyken hiçbiri vurgulanmaz
+            const aralikRow = document.getElementById(el.aralik);
+            if (aralikRow) aralikRow.querySelectorAll('.filtre-btn').forEach(b => {
+                b.classList.toggle('aktif', !seciliTarih && b.dataset.aralik === durum.aralik);
+            });
 
-            let gosterilecekKayitlar;
-            let bosMesaj;
-
-            if (seciliTarih) {
-                // Belirli bir tarih seçildiyse sadece o günün kayıtları
-                gosterilecekKayitlar = fiyatGecmisi.filter(k => {
-                    const tarih = new Date(k.zaman);
-                    const gunStr = tarih.getFullYear() + '-' + (tarih.getMonth()+1).toString().padStart(2,'0') + '-' + tarih.getDate().toString().padStart(2,'0');
-                    return gunStr === seciliTarih;
-                });
-                bosMesaj = 'Bu tarihte kayıt yok.';
-            } else {
-                // Tarih seçilmediyse varsayılan: son 7 günün kayıtları
-                const yediGunOnce = Date.now() - 7 * 24 * 60 * 60 * 1000;
-                gosterilecekKayitlar = fiyatGecmisi.filter(k => new Date(k.zaman).getTime() >= yediGunOnce);
-                bosMesaj = 'Henüz kayıt yok.';
+            // Günlere grupla (en yeni gün ve kayıt en üstte)
+            const gruplar = new Map();
+            for (let i = kayitlar.length - 1; i >= 0; i--) {
+                const g = yerelGunAnahtari(kayitlar[i].zaman);
+                if (!gruplar.has(g)) gruplar.set(g, []);
+                gruplar.get(g).push(kayitlar[i]);
             }
 
-            gosterilecekKayitlar = gosterilecekKayitlar.slice().reverse();
+            const yukleniyor = !!gecmisTamYukleniyor[tip] && (durum.aralik === 'tumu' || seciliTarih);
+            const ozetEl = document.getElementById(el.ozet);
+            if (ozetEl) {
+                let metin = `${kayitlar.length.toLocaleString('tr-TR')} kayıt · ${gruplar.size} gün`;
+                if (!seciliTarih && durum.aralik === 'tumu' && kayitlar.length) {
+                    metin += ` · ilk kayıt ${gunBasligiMetni(yerelGunAnahtari(kayitlar[0].zaman)).split(' · ')[0]}`;
+                }
+                if (yukleniyor) metin += ' · eski kayıtlar yükleniyor…';
+                ozetEl.innerText = metin;
+            }
 
-            if (gosterilecekKayitlar.length === 0) {
-                container.innerHTML = `<div style="text-align:center; color:var(--text-muted); font-size:13px; padding:30px;">${bosMesaj}</div>`;
+            if (kayitlar.length === 0) {
+                container.innerHTML = `<div style="text-align:center; color:var(--text-muted); font-size:13px; padding:30px;">${yukleniyor ? 'Yükleniyor…' : (seciliTarih ? 'Bu tarihte kayıt yok.' : 'Henüz kayıt yok.')}</div>`;
                 return;
             }
 
-            gosterilecekKayitlar.forEach(kayit => {
-                const tarih = new Date(kayit.zaman);
-                const tarihStr = tarih.getDate().toString().padStart(2,'0') + '.' + (tarih.getMonth()+1).toString().padStart(2,'0') + '.' + tarih.getFullYear() + ' ' + tarih.getHours().toString().padStart(2,'0') + ':' + tarih.getMinutes().toString().padStart(2,'0');
-
-                const satirlar = Object.entries(GRAFIK_TUR_BILGI).map(([key, tur]) => {
-                    const alis = kayit[tur.alis] || 0;
-                    const satis = kayit[tur.satis] || 0;
-                    return `<div style="display:flex; justify-content:space-between; gap:10px;">
-                        <span style="color:var(--text-muted);">${tur.isim}</span>
-                        <span><span style="color:var(--green)">A: ₺${alis.toLocaleString('tr-TR')}</span> &nbsp; <span style="color:var(--red)">S: ₺${satis.toLocaleString('tr-TR')}</span></span>
+            const acik = durum.elleDegisti ? durum.acikGunler : new Set(gecmisVarsayilanAcikGunler(tip));
+            let html = '';
+            gruplar.forEach((gunKayitlari, gun) => {
+                const acikMi = acik.has(gun);
+                let icerik = '';
+                if (acikMi) {
+                    const limit = durum.gosterilen[gun] || GECMIS_SAYFA;
+                    icerik = gunKayitlari.slice(0, limit).map(k => tip === 'fiyat' ? fiyatKaydiHtml(k) : varlikKaydiHtml(k)).join('');
+                    const kalan = gunKayitlari.length - limit;
+                    if (kalan > 0) icerik += `<button class="gecmis-daha-fazla" onclick="gecmisDahaFazla('${tip}', '${gun}')">Daha fazla göster (${kalan.toLocaleString('tr-TR')} kayıt daha)</button>`;
+                    icerik = `<div class="gecmis-gun-icerik">${icerik}</div>`;
+                }
+                html += `
+                    <div class="gecmis-gun">
+                        <button class="gecmis-gun-baslik" onclick="gecmisGunAcKapat('${tip}', '${gun}')">
+                            <span class="gecmis-gun-satir">
+                                <span class="gecmis-gun-tarih"><span class="gecmis-gun-ok">${acikMi ? '▾' : '▸'}</span>${gunBasligiMetni(gun)}</span>
+                                <span class="gecmis-gun-adet">${gunKayitlari.length.toLocaleString('tr-TR')} kayıt</span>
+                            </span>
+                            <span class="gecmis-gun-bilgi">${tip === 'fiyat' ? fiyatGunOzeti(gunKayitlari) : varlikGunOzeti(gunKayitlari, gun)}</span>
+                        </button>
+                        ${icerik}
                     </div>`;
-                }).join('');
-
-                container.innerHTML += `
-                    <div class="list-item" style="flex-direction:column; align-items:stretch; gap:8px;">
-                        <div class="item-left" style="width:100%;">
-                            <div class="item-icon">${kayit.manuel ? '✋' : '⏱️'}</div>
-                            <div style="flex:1;">
-                                <div class="item-details-title">${tarihStr}</div>
-                                <div class="item-details-sub">${kayit.manuel ? 'Manuel kayıt' : 'Otomatik kayıt'}</div>
-                            </div>
-                            <button class="btn-action" onclick="fiyatGecmisiSil('${kayit.zaman}')" style="color: var(--red);" title="Sil">🗑️</button>
-                        </div>
-                        <div style="font-size:12px; display:flex; flex-direction:column; gap:3px; padding-left:2px;">
-                            ${satirlar}
-                        </div>
-                    </div>
-                `;
             });
+            container.innerHTML = html;
+        }
+
+        // Gün başlığındaki özet: grafikte seçili altın türünün gün içi satış aralığı
+        function fiyatGunOzeti(gunKayitlari) {
+            const tur = GRAFIK_TUR_BILGI[seciliGrafikTuru];
+            const satislar = gunKayitlari.map(k => k[tur.satis] || 0).filter(v => v > 0);
+            if (!satislar.length) return tur.isim + ': veri yok';
+            const enDusuk = Math.min(...satislar), enYuksek = Math.max(...satislar);
+            const aralik = enDusuk === enYuksek ? `₺${enDusuk.toLocaleString('tr-TR')}` : `₺${enDusuk.toLocaleString('tr-TR')} – ₺${enYuksek.toLocaleString('tr-TR')}`;
+            return `${tur.isim} satış: ${aralik}`;
+        }
+
+        function fiyatKaydiHtml(kayit) {
+            const satirlar = Object.entries(GRAFIK_TUR_BILGI).map(([key, tur]) => {
+                const alis = kayit[tur.alis] || 0;
+                const satis = kayit[tur.satis] || 0;
+                return `<div style="display:flex; justify-content:space-between; gap:10px;">
+                    <span style="color:var(--text-muted);">${tur.isim}</span>
+                    <span><span style="color:var(--green)">A: ₺${alis.toLocaleString('tr-TR')}</span> &nbsp; <span style="color:var(--red)">S: ₺${satis.toLocaleString('tr-TR')}</span></span>
+                </div>`;
+            }).join('');
+            return `
+                <div class="list-item" style="flex-direction:column; align-items:stretch; gap:8px;">
+                    <div class="item-left" style="width:100%;">
+                        <div class="item-icon">${kayit.manuel ? '✋' : '⏱️'}</div>
+                        <div style="flex:1;">
+                            <div class="item-details-title">${saatMetni(kayit.zaman)}</div>
+                            <div class="item-details-sub">${kayit.manuel ? 'Manuel kayıt' : 'Otomatik kayıt'}</div>
+                        </div>
+                        <button class="btn-action" onclick="fiyatGecmisiSil('${kayit.zaman}')" style="color: var(--red);" title="Sil">🗑️</button>
+                    </div>
+                    <div style="font-size:12px; display:flex; flex-direction:column; gap:3px; padding-left:2px;">
+                        ${satirlar}
+                    </div>
+                </div>`;
+        }
+
+        function fiyatGecmisListesiniEkranaBas() {
+            gecmisListesiniCiz('fiyat');
         }
 
         // ===== V2.2: FİYAT ALARMI SİSTEMİ =====
@@ -3196,6 +3712,7 @@
 
         const ALARM_TUR_ISIM = {
             gram24s: '24A Has — Satış', gram24a: '24A Has — Alış',
+            gram24_1g_s: '24A Gr — Satış', gram24_1g_a: '24A Gr — Alış',
             gram22s: '22A Bilezik — Satış', gram22a: '22A Bilezik — Alış',
             ceyreks: 'Çeyrek — Satış', ceyreka: 'Çeyrek — Alış',
             yarims:  'Yarım — Satış',  yarima:  'Yarım — Alış',
@@ -3278,7 +3795,7 @@
                                 Hedef: <span style="color:var(--accent-color); font-weight:bold;">${kosulMetin} ₺${alarm.fiyat.toLocaleString('tr-TR')}</span>
                                 &nbsp;•&nbsp; Güncel: <span style="font-weight:bold;">₺${guncelFiyat.toLocaleString('tr-TR')}</span>
                             </div>
-                            ${alarm.not ? `<div style="font-size:11px; color:var(--text-muted); margin-top:3px;">📝 ${alarm.not}</div>` : ''}
+                            ${alarm.not ? `<div style="font-size:11px; color:var(--text-muted); margin-top:3px;">📝 ${esc(alarm.not)}</div>` : ''}
                         </div>
                         <div style="display:flex; gap:4px; align-items:center;">
                             ${sifirBtn}
@@ -3322,7 +3839,7 @@
             // Ekran içi banner
             const banner = document.getElementById('alarmBanner');
             if (banner) {
-                banner.innerHTML = `📢 <b>${isim}</b><br>₺${guncelFiyat.toLocaleString('tr-TR')} — Hedefe ulaştı!${alarm.not ? '<br><small>' + alarm.not + '</small>' : ''}`;
+                banner.innerHTML = `📢 <b>${isim}</b><br>₺${guncelFiyat.toLocaleString('tr-TR')} — Hedefe ulaştı!${alarm.not ? '<br><small>' + esc(alarm.not) + '</small>' : ''}`;
                 banner.style.display = 'block';
                 setTimeout(() => { banner.style.display = 'none'; }, 7000);
             }
@@ -3632,7 +4149,7 @@
                 container.innerHTML += `
                     <div class="hedef-item">
                         <div class="hedef-header">
-                            <div class="hedef-baslik">${emoji} ${item.baslik}</div>
+                            <div class="hedef-baslik">${emoji} ${esc(item.baslik)}</div>
                             <div style="display:flex;gap:6px;align-items:center;">
                                 <span class="hedef-yuzde" style="color:${renk};">%${yuzde.toFixed(0)}</span>
                                 <button class="btn-action" onclick="hedefSil(${i})" style="color:var(--red);">🗑️</button>
@@ -3670,22 +4187,19 @@
             }
         }
 
-        // Varlık değeri geçmişini yükle
+        // Varlık değeri geçmişini yükle (her varlık hesabının kendi geçmişi var)
         let varlikGecmisiYuklendi = false;
         async function varlikGecmisiniYukle() {
-            try {
-                if (window.firestoreYukle) {
-                    const data = await window.firestoreYukle("varlikGecmisi");
-                    if (data && data.length > 0) {
-                        varlikGecmisi = data.sort((a, b) => new Date(a.zaman) - new Date(b.zaman));
-                        localStorage.setItem("kasam_varlik_gecmisi", JSON.stringify(varlikGecmisi));
-                        varlikGecmisiYuklendi = true;
-                        return;
-                    }
-                }
-            } catch (e) { console.warn("Varlik gecmisi Firestore'dan yuklenemedi:", e); }
-            const yerel = localStorage.getItem("kasam_varlik_gecmisi");
-            if (yerel) { try { varlikGecmisi = JSON.parse(yerel); } catch (e) { varlikGecmisi = []; } }
+            const sahip = aktifSahipId;
+            varlikGecmisiYuklendi = false; // yükleme bitene kadar otomatik kayıt yazılmasın
+            gecmisTamYuklendi.varlik = false;
+            gecmisListeDurumu.varlik.acikGunler = new Set();
+            gecmisListeDurumu.varlik.elleDegisti = false;
+            varlikGecmisi = gecmisYerelOku(sahipAnahtari('kasam_varlik_gecmisi'));
+            const { liste, bulut } = await gecmisKayitlariniGetir('varlik');
+            if (sahip !== aktifSahipId) return; // bu arada başka hesaba geçildi
+            varlikGecmisi = liste;
+            if (bulut) gecmisYerelKaydet(sahipAnahtari('kasam_varlik_gecmisi'), varlikGecmisi);
             varlikGecmisiYuklendi = true;
         }
 
@@ -3709,12 +4223,11 @@
                 deger: deger,
                 manuel: !!manuel
             };
+            const koleksiyon = sahipKoleksiyonAdi('varlikGunluk');
             varlikGecmisi.push(kayit);
-            localStorage.setItem("kasam_varlik_gecmisi", JSON.stringify(varlikGecmisi));
+            gecmisYerelKaydet(sahipAnahtari("kasam_varlik_gecmisi"), varlikGecmisi);
             localStorage.setItem("kasam_son_varlik_kayit", new Date().toISOString());
-            try {
-                if (window.firestoreKaydet) await window.firestoreKaydet("varlikGecmisi", varlikGecmisi);
-            } catch (e) { console.warn("Varlık geçmişi Firestore'a kaydedilemedi:", e); }
+            if (window.gunlukKayitEkle) await window.gunlukKayitEkle(koleksiyon, kayit);
             if (document.getElementById('panelVarlik') && document.getElementById('panelVarlik').style.display !== 'none') {
                 varlikGrafikCiz();
                 varlikGecmisListesiniEkranaBas();
@@ -3731,9 +4244,13 @@
             if (grup) grup.querySelectorAll('.filtre-btn').forEach(b => b.classList.remove('aktif'));
             if (btn) btn.classList.add('aktif');
             varlikGrafikCiz();
+            if ((periyot === 'yillik' || periyot === 'tumu') && !gecmisTamYuklendi.varlik) {
+                gecmisTamaminiYukle('varlik').then(() => { varlikGrafikCiz(); varlikGecmisListesiniEkranaBas(); });
+            }
         }
 
         function varlikVerisiniGetir() {
+            if (seciliVarlikPeriyot === 'tumu') return varlikGecmisi.slice();
             const simdi = Date.now();
             let baslangic;
             if (seciliVarlikPeriyot === 'yillik') {
@@ -3919,37 +4436,35 @@
         }
 
         function varlikGecmisListesiniEkranaBas() {
-    const container = document.getElementById('varlikGecmisListesi');
-    if (!container) return;
-    container.innerHTML = '';
-    const yediGunOnce = Date.now() - 7*24*60*60*1000;
-    const liste = varlikGecmisi.filter(k => new Date(k.zaman).getTime() >= yediGunOnce).slice().reverse();
-    
-    if (liste.length === 0) {
-        container.innerHTML = '<div style="text-align:center; color:var(--text-muted); font-size:13px; padding:30px;">Henüz kayıt yok.</div>';
-        return;
-    }
+            gecmisListesiniCiz('varlik');
+        }
 
-    liste.forEach(kayit => {
-        const tarih = new Date(kayit.zaman);
-        const tarihStr = tarih.getDate().toString().padStart(2,'0')+'.'+(tarih.getMonth()+1).toString().padStart(2,'0')+'.'+tarih.getFullYear()+' '+tarih.getHours().toString().padStart(2,'0')+':'+tarih.getMinutes().toString().padStart(2,'0');
-        
-        container.innerHTML += `
-            <div class="list-item" style="display: flex; justify-content: space-between; align-items: center;">
-                <div class="item-left">
-                    <div class="item-icon">${kayit.manuel ? '✋' : '⏱️'}</div>
-                    <div>
-                        <div class="item-details-title">${tarihStr}</div>
-                        <div class="item-details-sub">${kayit.manuel ? 'Manuel kayıt' : 'Otomatik kayıt'}</div>
+        // Gün başlığındaki özet: günün son değeri ve gün içi aralık
+        function varlikGunOzeti(gunKayitlari, gun) {
+            const degerler = gunKayitlari.map(k => k.deger || 0);
+            const son = Math.round(degerler[0]); // liste en yeniden eskiye
+            const enDusuk = Math.round(Math.min(...degerler)), enYuksek = Math.round(Math.max(...degerler));
+            let metin = `${gun === yerelGunAnahtari(new Date()) ? 'Son değer' : 'Gün sonu'} ₺${son.toLocaleString('tr-TR')}`;
+            if (enDusuk !== enYuksek) metin += ` · ₺${enDusuk.toLocaleString('tr-TR')} – ₺${enYuksek.toLocaleString('tr-TR')}`;
+            return metin;
+        }
+
+        function varlikKaydiHtml(kayit) {
+            return `
+                <div class="list-item">
+                    <div class="item-left">
+                        <div class="item-icon">${kayit.manuel ? '✋' : '⏱️'}</div>
+                        <div>
+                            <div class="item-details-title">${saatMetni(kayit.zaman)}</div>
+                            <div class="item-details-sub">${kayit.manuel ? 'Manuel kayıt' : 'Otomatik kayıt'}</div>
+                        </div>
                     </div>
-                </div>
-                <div class="item-right" style="display: flex; align-items: center; gap: 10px;">
-                    <div class="item-val" style="color:var(--accent-color);">₺${Math.round(kayit.deger).toLocaleString('tr-TR')}</div>
-                    <button onclick="varlikGecmisiniSil('${kayit.zaman}')" style="background:transparent; border:none; cursor:pointer; font-size:16px;">🗑️</button>
-                </div>
-            </div>`;
-    });
-}
+                    <div class="item-right" style="gap: 10px;">
+                        <div class="item-val" style="color:var(--accent-color);">₺${Math.round(kayit.deger).toLocaleString('tr-TR')}</div>
+                        <button class="btn-action" onclick="varlikGecmisiniSil('${kayit.zaman}')" title="Sil">🗑️</button>
+                    </div>
+                </div>`;
+        }
 
         // Varlık değeri değişikliği kontrolü: son kayıttaki değerle anlık değeri karşılaştırır,
         // değişiklik varsa yeni kayıt atar. canliFiyatlariYukle() ile birlikte sürekli çalışır.
@@ -4022,6 +4537,10 @@
             document.querySelectorAll('.detay-filtre button').forEach(b => b.classList.remove('aktif'));
             document.getElementById('ddf-' + filtre)?.classList.add('aktif');
             detaySayfasiniGuncelle();
+            // 3/6/12 aylık görünüm, açılışta yüklenmeyen eski kayıtları ister
+            if ((DETAY_DAKIKA[filtre] || 0) > GECMIS_ILK_GUN * 24 * 60 && !gecmisTamYuklendi.fiyat) {
+                gecmisTamaminiYukle('fiyat').then(() => { if (aktifDetayFiltre === filtre) detaySayfasiniGuncelle(); });
+            }
         }
 
         function detaySayfasiniGuncelle() {
@@ -4106,8 +4625,7 @@
                 const labels = ['Şimdiki'];
                 const data = [guncelFiyat];
                 
-                const isDark = document.body.classList.contains('dark-mode') ||
-                               localStorage.getItem('kasam_tema') === 'dark';
+                const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
                 const gridColor = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)';
                 const textColor = isDark ? '#aaa' : '#666';
 
@@ -4160,8 +4678,7 @@
                        d.toLocaleTimeString('tr-TR', { hour:'2-digit', minute:'2-digit' });
             });
             const data = kayitlar.map(k => k[sKey]);
-            const isDark = document.body.classList.contains('dark-mode') ||
-                           localStorage.getItem('kasam_tema') === 'dark';
+            const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
             const gridColor = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)';
             const textColor = isDark ? '#aaa' : '#666';
 
@@ -4228,7 +4745,7 @@
             const kalemBirimi = (tur === 'gram24' || tur === 'gram24_1g' || tur === 'gram22') ? 'gr' : 'adet';
 
             const kartHtml = (y, isAlim) => {
-                const birimFiyat = y.cost && y.amount ? Math.round(y.cost / y.amount) : 0;
+                const birimFiyat = kayitBirimFiyati(y);
                 if (isAlim) {
                     const anlikDeger = guncelAlisFiyat * y.amount;
                     const kar = anlikDeger - y.cost;
@@ -4283,16 +4800,26 @@
         }
 
         // ===== TAM VERİ YEDEKLEMESİ =====
-        function tamYedekIndir() {
+        async function tamYedekIndir() {
+            // Geçmiş kayıtların tamamı buluttan alınır (cihazda yalnızca son günler var)
+            await gecmisTamaminiYukle('fiyat');
+            const sahipVarlikGecmisleri = {};
+            for (const s of sahiplerListesi) {
+                const kol = s.id === 'default' ? 'varlikGunluk' : ('varlikGunluk_' + s.id);
+                const yerelAnahtar = s.id === 'default' ? 'kasam_varlik_gecmisi' : ('kasam_varlik_gecmisi__' + s.id);
+                const bulut = window.gunlukYukle ? await window.gunlukYukle(kol, null) : null;
+                sahipVarlikGecmisleri[s.id] = gecmisBirlestir(bulut || [], s.id === aktifSahipId ? varlikGecmisi : gecmisYerelOku(yerelAnahtar));
+            }
+
             const portfoyAdet = JSON.parse(localStorage.getItem("kasam_portfoy") || "[]").length;
-            const fiyatAdet = JSON.parse(localStorage.getItem("kasam_fiyat_gecmisi") || "[]").length;
-            const varlikAdet = JSON.parse(localStorage.getItem("kasam_varlik_gecmisi") || "[]").length;
+            const fiyatAdet = fiyatGecmisi.length;
+            const varlikAdet = Object.values(sahipVarlikGecmisleri).reduce((t, l) => t + l.length, 0);
             const alarmAdet = JSON.parse(localStorage.getItem("kasam_alarmlar") || "[]").length;
             const hedefAdet = JSON.parse(localStorage.getItem("kasam_hedefler") || "[]").length;
 
             if (!confirm(`💾 Yedek alınacak:\n\n📦 ${portfoyAdet} yatırım kaydı\n📈 ${fiyatAdet} fiyat geçmişi\n💰 ${varlikAdet} varlık geçmişi\n📢 ${alarmAdet} alarm\n🎯 ${hedefAdet} hedef\n\nDevam edilsin mi?`)) return;
 
-            // Tüm varlık sahiplerinin (portföy + hedef) verilerini topla
+            // Tüm varlık sahiplerinin (portföy + hedef + varlık geçmişi) verilerini topla
             const sahipVerileri = {};
             sahiplerListesi.forEach(s => {
                 const pAnahtar = s.id === 'default' ? 'kasam_portfoy' : ('kasam_portfoy__' + s.id);
@@ -4300,20 +4827,21 @@
                 sahipVerileri[s.id] = {
                     isim: s.isim,
                     portfoy: JSON.parse(localStorage.getItem(pAnahtar) || "[]"),
-                    hedefler: JSON.parse(localStorage.getItem(hAnahtar) || "[]")
+                    hedefler: JSON.parse(localStorage.getItem(hAnahtar) || "[]"),
+                    varlikGecmisi: sahipVarlikGecmisleri[s.id] || []
                 };
             });
 
             const yedek = {
                 tip: "kasam_tam_yedek",
-                versiyon: 3,
+                versiyon: 4,
                 tarih: new Date().toISOString(),
                 veri: {
                     kasam_portfoy:          JSON.parse(localStorage.getItem("kasam_portfoy") || "[]"),
                     kasam_alarmlar:         JSON.parse(localStorage.getItem("kasam_alarmlar") || "[]"),
                     kasam_hedefler:         JSON.parse(localStorage.getItem("kasam_hedefler") || "[]"),
-                    kasam_fiyat_gecmisi:    JSON.parse(localStorage.getItem("kasam_fiyat_gecmisi") || "[]"),
-                    kasam_varlik_gecmisi:   JSON.parse(localStorage.getItem("kasam_varlik_gecmisi") || "[]"),
+                    kasam_fiyat_gecmisi:    fiyatGecmisi,
+                    kasam_varlik_gecmisi:   sahipVarlikGecmisleri['default'] || [],
                     kasam_son_fiyatlar:     JSON.parse(localStorage.getItem("kasam_son_fiyatlar") || "{}"),
                     kasam_son_fiyat_zamani: localStorage.getItem("kasam_son_fiyat_zamani") || "",
                     kasam_son_grafik_kayit: localStorage.getItem("kasam_son_grafik_kayit") || "",
@@ -4368,8 +4896,8 @@
                     if (v.kasam_portfoy)          localStorage.setItem("kasam_portfoy", JSON.stringify(v.kasam_portfoy));
                     if (v.kasam_alarmlar)          localStorage.setItem("kasam_alarmlar", JSON.stringify(v.kasam_alarmlar));
                     if (v.kasam_hedefler)          localStorage.setItem("kasam_hedefler", JSON.stringify(v.kasam_hedefler));
-                    if (v.kasam_fiyat_gecmisi)     localStorage.setItem("kasam_fiyat_gecmisi", JSON.stringify(v.kasam_fiyat_gecmisi));
-                    if (v.kasam_varlik_gecmisi)    localStorage.setItem("kasam_varlik_gecmisi", JSON.stringify(v.kasam_varlik_gecmisi));
+                    // Geçmiş kayıtlar mevcutlarla birleştirilir (cihaza yalnızca son günler yazılır)
+                    if (v.kasam_fiyat_gecmisi)     gecmisYerelKaydet("kasam_fiyat_gecmisi", gecmisBirlestir(fiyatGecmisi, v.kasam_fiyat_gecmisi));
                     if (v.kasam_son_fiyatlar)      localStorage.setItem("kasam_son_fiyatlar", JSON.stringify(v.kasam_son_fiyatlar));
                     if (v.kasam_son_fiyat_zamani)  localStorage.setItem("kasam_son_fiyat_zamani", v.kasam_son_fiyat_zamani);
                     if (v.kasam_son_grafik_kayit)  localStorage.setItem("kasam_son_grafik_kayit", v.kasam_son_grafik_kayit);
@@ -4380,7 +4908,28 @@
                     if (v.kasam_sahipler && Array.isArray(v.kasam_sahipler) && v.kasam_sahipler.length > 0) {
                         sahiplerListesi = v.kasam_sahipler;
                         sahiplerKaydet();
+                        const geriYuklenen = v.kasam_sahipler.map(s => ({ id: s.id, isim: s.isim }));
+                        sahipBulutaYaz(d => {
+                            d.silinenler = d.silinenler.filter(id => !geriYuklenen.some(s => s.id === id));
+                            geriYuklenen.forEach(s => {
+                                const mevcut = d.liste.find(x => x.id === s.id);
+                                if (mevcut) mevcut.isim = s.isim; else d.liste.push(s);
+                            });
+                        }).catch(e => console.warn('Hesaplar buluta yazılamadı:', e));
                     }
+                    // Varlık değeri geçmişleri: v4 yedekte hesap başına, eskilerde tek liste (varsayılan hesap)
+                    const varlikGecmisleri = {};
+                    if (v.kasam_varlik_gecmisi && v.kasam_varlik_gecmisi.length) varlikGecmisleri['default'] = v.kasam_varlik_gecmisi;
+                    if (v.kasam_sahip_verileri) {
+                        Object.keys(v.kasam_sahip_verileri).forEach(id => {
+                            const vg = v.kasam_sahip_verileri[id].varlikGecmisi;
+                            if (Array.isArray(vg) && vg.length) varlikGecmisleri[id] = gecmisBirlestir(varlikGecmisleri[id], vg);
+                        });
+                    }
+                    Object.keys(varlikGecmisleri).forEach(id => {
+                        const anahtar = id === 'default' ? 'kasam_varlik_gecmisi' : ('kasam_varlik_gecmisi__' + id);
+                        gecmisYerelKaydet(anahtar, gecmisBirlestir(gecmisYerelOku(anahtar), varlikGecmisleri[id]));
+                    });
                     if (v.kasam_sahip_verileri) {
                         Object.keys(v.kasam_sahip_verileri).forEach(sahipId => {
                             const sv = v.kasam_sahip_verileri[sahipId];
@@ -4398,8 +4947,8 @@
                     try { yatirimlarListesi = JSON.parse(localStorage.getItem(sahipAnahtari('kasam_portfoy')) || "[]"); } catch(e) { yatirimlarListesi = []; }
                     try { hedefListesi = JSON.parse(localStorage.getItem(sahipAnahtari('kasam_hedefler')) || "[]"); } catch(e) { hedefListesi = []; }
                     alarmListesi       = v.kasam_alarmlar || [];
-                    fiyatGecmisi       = v.kasam_fiyat_gecmisi || [];
-                    varlikGecmisi      = v.kasam_varlik_gecmisi || [];
+                    fiyatGecmisi       = fiyatGecmisiTekillestir(gecmisBirlestir(fiyatGecmisi, v.kasam_fiyat_gecmisi));
+                    varlikGecmisi      = gecmisBirlestir(gecmisYerelOku(sahipAnahtari('kasam_varlik_gecmisi')), varlikGecmisleri[aktifSahipId]);
 
                     if (v.kasam_son_fiyatlar && v.kasam_son_fiyatlar.gram24s > 0) {
                         canliFiyatlar = v.kasam_son_fiyatlar;
@@ -4421,8 +4970,12 @@
                                 await window.firestoreKaydet("hedefler", hedefListesi);
                             }
                             await window.firestoreKaydet("alarmlar", alarmListesi);
-                            await window.firestoreKaydet("fiyatGecmisi", fiyatGecmisi);
-                            await window.firestoreKaydet("varlikGecmisi", varlikGecmisi);
+                        }
+                        if (window.gunlukTopluEkle) {
+                            if (v.kasam_fiyat_gecmisi && v.kasam_fiyat_gecmisi.length) await window.gunlukTopluEkle('fiyatGunluk', v.kasam_fiyat_gecmisi);
+                            for (const id of Object.keys(varlikGecmisleri)) {
+                                await window.gunlukTopluEkle(id === 'default' ? 'varlikGunluk' : ('varlikGunluk_' + id), varlikGecmisleri[id]);
+                            }
                         }
                     } catch(fe) { console.warn("Firestore sync hatası:", fe); }
 
@@ -4616,27 +5169,15 @@
             varlikDegisimKontrolEt();
         });
         setInterval(canliFiyatlariYukle, 120000);
-        function varlikGecmisiniSil(zaman) {
-    if (!confirm("Bu geçmiş kaydını silmek istediğinize emin misiniz?")) return;
-    
-    const toplamUzunluk = varlikGecmisi.length - 1;
-    const silinecekIndex = varlikGecmisi.findIndex(k => k.zaman === zaman);
-    if (silinecekIndex === -1) return;
-    
-    // Diziden çıkar
-    varlikGecmisi.splice(silinecekIndex, 1);
-    
-    // Yerel hafızayı güncelle
-    localStorage.setItem("kasam_varlik_gecmisi", JSON.stringify(varlikGecmisi));
-    
-    // Firestore'a da gönder
-    if (window.firestoreTekilSil) {
-        window.firestoreTekilSil("varlikGecmisi", silinecekIndex, toplamUzunluk).catch(err => console.error("Firestore silme hatası:", err));
-    }
-    
-    // Listeyi yeniden render et
-    varlikGecmisListesiniEkranaBas();
-}
+        async function varlikGecmisiniSil(zaman) {
+            if (!confirm("Bu geçmiş kaydını silmek istediğinize emin misiniz?")) return;
+            const koleksiyon = sahipKoleksiyonAdi('varlikGunluk');
+            varlikGecmisi = varlikGecmisi.filter(k => k.zaman !== zaman);
+            gecmisYerelKaydet(sahipAnahtari("kasam_varlik_gecmisi"), varlikGecmisi);
+            varlikGrafikCiz();
+            varlikGecmisListesiniEkranaBas();
+            if (window.gunlukKayitSil) await window.gunlukKayitSil(koleksiyon, zaman);
+        }
 
         // =========================================================
         // ANDROID GERİ TUŞU: önce açık pencereyi kapat, sonra önceki
