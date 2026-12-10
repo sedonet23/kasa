@@ -754,6 +754,34 @@
         .sahip-listesi-aksiyon.sil { color: var(--red); }
 
         /* ===== HESAPLAMA ARACI ===== */
+        /* Ne Alırım? */
+        .na-mod-row { display: flex; background: var(--panel-bg); border-radius: 12px; padding: 4px; gap: 4px; margin-bottom: 12px; }
+        .na-mod-btn { flex: 1; padding: 10px 6px; border: none; border-radius: 9px; background: transparent; color: var(--text-muted); font-size: 13px; font-weight: bold; cursor: pointer; font-family: inherit; }
+        .na-mod-btn.aktif { background: var(--card-bg); color: var(--text-color); box-shadow: 0 1px 4px rgba(0,0,0,0.25); }
+        .na-aciklama { font-size: 13px; color: var(--text-muted); line-height: 1.45; margin: 0 2px 12px; }
+        .na-chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+        .na-chip { padding: 8px 14px; border: 1px solid var(--border); border-radius: 20px; background: var(--card-bg); color: var(--text-color); font-size: 13px; font-weight: bold; cursor: pointer; font-family: inherit; }
+        .na-chip.aktif { border-color: var(--accent-color); color: var(--accent-color); background: rgba(255, 204, 0, 0.08); }
+        .na-bolum-baslik { font-size: 11px; font-weight: bold; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-muted); margin: 4px 2px 8px; }
+        .na-giris-satir { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+        .na-giris-satir input { flex: 1; min-width: 0; margin: 0; padding: 14px; font-size: 26px; font-weight: bold; text-align: center; border: 1px solid var(--accent-color); border-radius: 14px; background: var(--input-bg); color: var(--text-color); }
+        .na-giris-birim { font-size: 15px; font-weight: bold; color: var(--text-muted); min-width: 44px; }
+        .na-kur-bilgi { font-size: 12px; color: var(--text-muted); margin: 2px 2px 6px; min-height: 15px; }
+        .na-portfoy-btn { width: 100%; margin: 2px 0 8px; padding: 8px; border: 1px dashed var(--border); border-radius: 10px; background: transparent; color: var(--accent-color); font-size: 12px; font-weight: bold; cursor: pointer; font-family: inherit; }
+        .na-sonuc-kutu { background: var(--card-bg); border: 1px solid var(--accent-color); border-radius: 16px; padding: 16px 18px; margin-top: 8px; }
+        .na-sonuc-etiket { font-size: 11px; font-weight: bold; letter-spacing: 1.2px; text-transform: uppercase; color: var(--accent-color); }
+        .na-sonuc-deger { font-size: 32px; font-weight: 800; margin: 4px 0 2px; color: var(--text-color); }
+        .na-sonuc-alt { font-size: 12px; color: var(--text-muted); }
+        .na-kalem { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+        .na-kalem.yetmez { opacity: 0.45; }
+        .na-kalem-isim { font-size: 15px; font-weight: bold; }
+        .na-kalem-alt { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+        .na-kalem-sag { text-align: right; flex-shrink: 0; }
+        .na-kalem-miktar { font-size: 24px; font-weight: 800; color: var(--accent-color); line-height: 1.1; }
+        .na-kalem-birim { font-size: 12px; color: var(--text-muted); }
+        .na-not { font-size: 11px; color: var(--text-muted); line-height: 1.5; margin: 12px 2px 0; }
+        .na-paylas-btn { display: block; margin: 16px auto 4px; padding: 11px 26px; border: none; border-radius: 22px; background: var(--accent-color); color: #111; font-size: 14px; font-weight: bold; cursor: pointer; font-family: inherit; }
+
         .hesap-toggle-row { display: flex; gap: 8px; margin-bottom: 14px; }
         .hesap-toggle-btn {
             flex: 1;
@@ -856,7 +884,7 @@
         </div>
         <button class="side-menu-item page-nav-btn" id="navHedef" onclick="sayfaDegistir('hedef'); menuKapat();">🎯 Hedef</button>
         <button class="side-menu-item page-nav-btn" id="navAlarm" onclick="sayfaDegistir('alarm'); menuKapat();">📢 Alarm</button>
-        <button class="side-menu-item page-nav-btn" id="navHesap" onclick="sayfaDegistir('hesap'); menuKapat();">🧮 Hesaplama Aracı</button>
+        <button class="side-menu-item page-nav-btn" id="navHesap" onclick="sayfaDegistir('hesap'); menuKapat();">🛒 Ne Alırım? · Hesaplama</button>
         <div class="side-menu-divider"></div>
         <button class="side-menu-item" onclick="sahipModalAc(); menuKapat();">👤 Varlık Sahibi: <span id="sahipMenuAdi" style="color:var(--accent-color); font-weight:700;">Benim Varlığım</span></button>
         <div class="side-menu-divider"></div>
@@ -1230,12 +1258,56 @@
             </div>
         </div>
 
-        <!-- HESAPLAMA ARACI SAYFASI -->
+        <!-- HESAPLAMA ARACI SAYFASI: Ne Alırım? + Hesap Makinesi -->
         <div id="pageHesap" class="page-section">
-            <div class="section-header">
-                <h3 style="margin: 0; font-weight: 500; font-size: 16px;">🧮 Hesaplama Aracı</h3>
+            <div class="filtre-row" style="margin-bottom:14px;">
+                <button class="filtre-btn aktif" id="hesapSekmeNeAlirim" onclick="hesapSekmeSec('neAlirim')">🛒 Ne Alırım?</button>
+                <button class="filtre-btn" id="hesapSekmeMakine" onclick="hesapSekmeSec('makine')">🧮 Hesap Makinesi</button>
             </div>
 
+            <div id="neAlirimPanel">
+                <div class="na-mod-row">
+                    <button class="na-mod-btn aktif" id="naModPara" onclick="naModSec('para')">💵 Param var</button>
+                    <button class="na-mod-btn" id="naModVarlik" onclick="naModSec('varlik')">🪙 Elimde altın/döviz var</button>
+                </div>
+                <div class="na-aciklama" id="naAciklama"></div>
+
+                <div id="naParaAlani">
+                    <div class="na-chip-row" id="naParaBirimleri"></div>
+                    <div class="na-giris-satir">
+                        <input type="text" id="naTutar" inputmode="decimal" autocomplete="off" placeholder="0" oninput="naSayiGirdi(this); neAlirimHesapla();">
+                        <span class="na-giris-birim" id="naTutarBirim">TL</span>
+                    </div>
+                    <div class="na-kur-bilgi" id="naKurBilgi"></div>
+                </div>
+
+                <div id="naVarlikAlani" style="display:none;">
+                    <div class="na-chip-row" id="naVarlikAltin"></div>
+                    <div class="na-bolum-baslik">Döviz · Gümüş</div>
+                    <div class="na-chip-row" id="naVarlikDiger"></div>
+                    <div class="na-giris-satir">
+                        <input type="text" id="naMiktar" inputmode="decimal" autocomplete="off" placeholder="0" oninput="naSayiGirdi(this); neAlirimHesapla();">
+                        <span class="na-giris-birim" id="naMiktarBirim">adet</span>
+                    </div>
+                    <button class="na-portfoy-btn" id="naPortfoyBtn" style="display:none;" onclick="naPortfoyMiktariKullan()"></button>
+                    <div class="na-sonuc-kutu" id="naBozdurmaKutu">
+                        <div class="na-sonuc-etiket">Bozdurursan eline geçer</div>
+                        <div class="na-sonuc-deger" id="naBozdurmaDeger">₺0</div>
+                        <div class="na-sonuc-alt" id="naBozdurmaAlt">alış fiyatıyla</div>
+                    </div>
+                </div>
+
+                <div class="na-bolum-baslik" style="margin-top:18px;">Bu parayla alabileceklerin</div>
+                <div id="naAltinListe" class="list-container"></div>
+                <div class="na-bolum-baslik" style="margin-top:16px;">Döviz · Gümüş</div>
+                <div id="naDigerListe" class="list-container"></div>
+
+                <div class="na-not">Hesap, güncel satış fiyatları üzerinden yapılır; işçilik ve kuyumcunun kendi fiyatı farklı olabilir. Almadan önce kuyumcunuzla teyit edin.</div>
+                <div class="na-not">Döviz, Döviz sayfasındaki kurla çevrilir; banka/büro kuru farklı olabilir.</div>
+                <button class="na-paylas-btn" onclick="neAlirimPaylas(this)">↗ Sonucu paylaş</button>
+            </div>
+
+            <div id="hesapMakinesiPanel" style="display:none;">
             <div class="hesap-toggle-row">
                 <button class="hesap-toggle-btn" id="hesapYonBtnVarlikTl" onclick="hesapYonSec('varlikTl')">Varlık → TL</button>
                 <button class="hesap-toggle-btn" id="hesapYonBtnTlVarlik" onclick="hesapYonSec('tlVarlik')">TL → Varlık</button>
@@ -1259,6 +1331,7 @@
 
             <div style="font-size: 11px; color: var(--text-muted); margin-top: 12px; padding: 0 2px;">
                 Hesaplama, güncel altın ve döviz alış/satış fiyatları üzerinden yapılır; sadece bilgilendirme amaçlıdır.
+            </div>
             </div>
         </div>
 
@@ -1852,6 +1925,7 @@
                 document.getElementById('pageHesap').classList.add('active-page');
                 document.getElementById('navHesap').classList.add('btn-active');
                 hesapEkraniGuncelle();
+                neAlirimAc();
             }
 
             if (gecmiseEkle) {
@@ -2050,6 +2124,10 @@
         let oncekiFiyatlar = {};
 
         function fiyatlariEkranaYaz() {
+            const hesapSayfasi = document.getElementById('pageHesap');
+            if (hesapSayfasi && hesapSayfasi.classList.contains('active-page') && typeof neAlirimHesapla === 'function') {
+                setTimeout(neAlirimHesapla, 0);
+            }
             const tums = [
                 ['p-gram24s', 'gram24s'], ['p-gram24a', 'gram24a'],
                 ['p-gram24_1g_s', 'gram24_1g_s'], ['p-gram24_1g_a', 'gram24_1g_a'],
@@ -5330,6 +5408,210 @@
                 }
             };
             reader.readAsText(dosya);
+        }
+
+        // ===== NE ALIRIM? =====
+        // "Param var": elindeki parayla güncel satış fiyatından neyi kaç tane alabileceğin.
+        // "Elimde var": elindeki altını/dövizi/gümüşü alış fiyatından bozdurursan kaç lira
+        // eder ve onunla ne alırsın. Hesap Makinesi ile aynı sayfada, ayrı sekme.
+        const NA_ALTIN = ['gram24', 'gram24_1g', 'gram22', 'ceyrek', 'yarim', 'ata'];
+        const NA_DIGER = ['dvz_USD', 'dvz_EUR', 'dvz_GBP', 'dvz_SAR', 'gumus'];
+        const NA_PARA_BIRIMLERI = [
+            { kod: 'TL', sembol: '₺' }, { kod: 'USD', sembol: '$' }, { kod: 'EUR', sembol: '€' }, { kod: 'GBP', sembol: '£' }
+        ];
+        const NA_ISIM = {
+            gram24: '24A Has', gram24_1g: '24A Gr (1 gram)', gram22: '22 Ayar Bilezik',
+            ceyrek: 'Çeyrek', yarim: 'Yarım', ata: 'Tam', gumus: 'Gram Gümüş',
+            dvz_USD: 'Dolar', dvz_EUR: 'Euro', dvz_GBP: 'Sterlin', dvz_SAR: 'Riyal'
+        };
+        let naDurum = { sekme: 'neAlirim', mod: 'para', paraBirimi: 'TL', tutar: '', varlik: 'ceyrek', miktar: '' };
+        try { naDurum = Object.assign(naDurum, JSON.parse(localStorage.getItem('kasam_ne_alirim') || '{}')); } catch (e) {}
+        function naDurumKaydet() { try { localStorage.setItem('kasam_ne_alirim', JSON.stringify(naDurum)); } catch (e) {} }
+
+        function naIsim(t) { return NA_ISIM[t] || turBilgi(t).isim; }
+        // Sikke, 1 gramlık külçe ve döviz tane tane alınır; gram altın ve gümüş kuruşlu gram
+        function naTaneMi(t) { return dovizTuruMu(t) || ['gram24_1g', 'ceyrek', 'yarim', 'ata'].includes(t); }
+        function naBirim(t) { return dovizTuruMu(t) ? dovizKodu(t) : naTaneMi(t) ? 'adet' : 'gram'; }
+
+        // "30.000,50" → 30000.5 (yazılan metinden sayı)
+        function naSayiOku(metin) {
+            const n = parseFloat(String(metin || '').replace(/\./g, '').replace(',', '.'));
+            return isNaN(n) ? 0 : n;
+        }
+        // Yazarken binlik ayraç: rakam ve tek virgül kalır, imleç yerinde durur
+        function naSayiGirdi(el) {
+            let once = el.value;
+            const imlec = el.selectionStart || once.length;
+            // Noktalar binlik ayraçtır; kullanıcının yeni bastığı nokta ise ondalık virgül sayılır
+            if (once[imlec - 1] === '.' && once.length === (el.dataset.son || '').length + 1) {
+                once = once.slice(0, imlec - 1) + ',' + once.slice(imlec);
+            }
+            const solRakam = once.slice(0, imlec).replace(/[^\d,]/g, '').length;
+            let temiz = once.replace(/[^\d,]/g, '');
+            const ilkVirgul = temiz.indexOf(',');
+            if (ilkVirgul >= 0) temiz = temiz.slice(0, ilkVirgul + 1) + temiz.slice(ilkVirgul + 1).replace(/,/g, '').slice(0, 2);
+            let [tam, kesir] = temiz.split(',');
+            tam = (tam || '').replace(/^0+(?=\d)/, '');
+            const yeni = tam.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (kesir !== undefined ? ',' + kesir : '');
+            el.value = yeni;
+            el.dataset.son = yeni;
+            let say = 0, konum = 0;
+            while (konum < yeni.length && say < solRakam) { if (/[\d,]/.test(yeni[konum])) say++; konum++; }
+            try { el.setSelectionRange(konum, konum); } catch (e) {}
+        }
+        // Para artığı: kuruş varsa iki hane (₺14,60)
+        function naParaMetni(x) {
+            const v = Math.round((Number(x) || 0) * 100) / 100;
+            return '₺' + v.toLocaleString('tr-TR', Number.isInteger(v) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        function naSayiYaz(n, kesir) { return n.toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: kesir === undefined ? 2 : kesir }); }
+
+        function hesapSekmeSec(sekme) {
+            naDurum.sekme = sekme;
+            naDurumKaydet();
+            document.getElementById('hesapSekmeNeAlirim').classList.toggle('aktif', sekme === 'neAlirim');
+            document.getElementById('hesapSekmeMakine').classList.toggle('aktif', sekme === 'makine');
+            document.getElementById('neAlirimPanel').style.display = sekme === 'neAlirim' ? 'block' : 'none';
+            document.getElementById('hesapMakinesiPanel').style.display = sekme === 'makine' ? 'block' : 'none';
+            if (sekme === 'neAlirim') neAlirimHesapla();
+        }
+
+        function neAlirimAc() {
+            document.getElementById('naTutar').value = naDurum.tutar || '';
+            document.getElementById('naMiktar').value = naDurum.miktar || '';
+            hesapSekmeSec(naDurum.sekme === 'makine' ? 'makine' : 'neAlirim');
+            naModSec(naDurum.mod);
+            // Cihazda hiç kur yoksa yükle (döviz satırları ve yabancı parayla hesap için)
+            if (!dovizListesi.length) dovizFiyatlariniYukle().then(() => neAlirimHesapla()).catch(() => {});
+        }
+
+        function naModSec(mod) {
+            naDurum.mod = mod === 'varlik' ? 'varlik' : 'para';
+            document.getElementById('naModPara').classList.toggle('aktif', naDurum.mod === 'para');
+            document.getElementById('naModVarlik').classList.toggle('aktif', naDurum.mod === 'varlik');
+            document.getElementById('naParaAlani').style.display = naDurum.mod === 'para' ? 'block' : 'none';
+            document.getElementById('naVarlikAlani').style.display = naDurum.mod === 'varlik' ? 'block' : 'none';
+            document.getElementById('naAciklama').innerText = naDurum.mod === 'para'
+                ? 'Elindeki parayı yaz, güncel satış fiyatlarıyla neyi kaç tane alabileceğini gör.'
+                : 'Elindeki altını, dövizi ya da gümüşü seç ve miktarını yaz: bozdurursan kaç lira eder, onunla ne alırsın?';
+            naCipleriCiz();
+            neAlirimHesapla();
+        }
+
+        function naCipleriCiz() {
+            document.getElementById('naParaBirimleri').innerHTML = NA_PARA_BIRIMLERI.map(p =>
+                `<button class="na-chip ${naDurum.paraBirimi === p.kod ? 'aktif' : ''}" onclick="naParaBirimiSec('${p.kod}')">${p.sembol} ${p.kod}</button>`).join('');
+            const cip = t => `<button class="na-chip ${naDurum.varlik === t ? 'aktif' : ''}" onclick="naVarlikSec('${t}')">${esc(naIsim(t))}</button>`;
+            document.getElementById('naVarlikAltin').innerHTML = NA_ALTIN.map(cip).join('');
+            document.getElementById('naVarlikDiger').innerHTML = NA_DIGER.map(cip).join('');
+        }
+
+        function naParaBirimiSec(kod) { naDurum.paraBirimi = kod; naCipleriCiz(); neAlirimHesapla(); }
+        function naVarlikSec(t) { naDurum.varlik = t; naCipleriCiz(); neAlirimHesapla(); }
+
+        function naPortfoyMiktariKullan() {
+            const net = (netPozisyonlariHesapla()[naDurum.varlik] || {}).net || 0;
+            if (net <= 0) return;
+            const el = document.getElementById('naMiktar');
+            el.value = naSayiYaz(net, 4);
+            neAlirimHesapla();
+        }
+
+        // Verilen TL ile bir türden kaç tane alınır ve ne artar
+        function naKalemHesapla(t, tl) {
+            const birimFiyat = turGuncelSatisFiyati(t);
+            if (!(birimFiyat > 0)) return { t, birimFiyat: 0, miktar: 0, artan: 0 };
+            let miktar = tl / birimFiyat;
+            miktar = naTaneMi(t) ? Math.floor(miktar + 1e-9) : Math.floor(miktar * 100 + 1e-9) / 100;
+            const artan = Math.max(0, tl - miktar * birimFiyat);
+            return { t, birimFiyat, miktar, artan };
+        }
+
+        let naSonSonuc = null; // paylaşım metni için
+        function neAlirimHesapla() {
+            const panel = document.getElementById('neAlirimPanel');
+            if (!panel) return;
+            let tl = 0, baslik = '';
+            const kurEl = document.getElementById('naKurBilgi');
+
+            if (naDurum.mod === 'para') {
+                const tutar = naSayiOku(document.getElementById('naTutar').value);
+                naDurum.tutar = document.getElementById('naTutar').value;
+                document.getElementById('naTutarBirim').innerText = naDurum.paraBirimi;
+                if (naDurum.paraBirimi === 'TL') {
+                    tl = tutar;
+                    kurEl.innerText = '';
+                    baslik = `${naSayiYaz(tutar)} TL ile alınabilecekler:`;
+                } else {
+                    // Yabancı parayı önce TL'ye çevirirsin: döviz bürosunun alış kuru
+                    const kur = turGuncelAlisFiyati(DOVIZ_ON_EK + naDurum.paraBirimi);
+                    tl = tutar * kur;
+                    kurEl.innerText = kur > 0
+                        ? (tutar > 0 ? `≈ ${fiyatMetni(Math.round(tl))} · ` : '') + `1 ${naDurum.paraBirimi} = ${fiyatMetni(kur)} (alış kuru)`
+                        : 'Kur bilgisi henüz yok';
+                    baslik = `${naSayiYaz(tutar)} ${naDurum.paraBirimi} (${fiyatMetni(Math.round(tl))}) ile alınabilecekler:`;
+                }
+            } else {
+                const t = naDurum.varlik;
+                const miktar = naSayiOku(document.getElementById('naMiktar').value);
+                naDurum.miktar = document.getElementById('naMiktar').value;
+                document.getElementById('naMiktarBirim').innerText = naBirim(t);
+                const alis = turGuncelAlisFiyati(t);
+                tl = miktar * alis;
+                document.getElementById('naBozdurmaDeger').innerText = naParaMetni(tl);
+                document.getElementById('naBozdurmaAlt').innerText = alis > 0
+                    ? `alış fiyatıyla · birim ${fiyatMetni(alis)}`
+                    : 'Bu varlığın alış fiyatı henüz yok';
+                // Portföyde varsa tek dokunuşla miktarı getir
+                const net = (netPozisyonlariHesapla()[t] || {}).net || 0;
+                const btn = document.getElementById('naPortfoyBtn');
+                if (net > 0 && Math.abs(net - miktar) > 1e-9) {
+                    btn.style.display = 'block';
+                    btn.innerText = `📦 Elimdekini kullan: ${naSayiYaz(net, 4)} ${naBirim(t)} (${aktifSahipBul().isim})`;
+                } else btn.style.display = 'none';
+                baslik = `${naSayiYaz(miktar, 4)} ${naBirim(t)} ${naIsim(t)} bozdurulursa ${naParaMetni(tl)} eder. Bu parayla:`;
+            }
+            naDurumKaydet();
+
+            const listeCiz = (turler, elId) => {
+                const el = document.getElementById(elId);
+                // Yabancı parayla hesaplarken aynı dövizi "alınabilecekler"de gösterme
+                const kalemler = turler.filter(t => !(naDurum.mod === 'para' && t === DOVIZ_ON_EK + naDurum.paraBirimi)).map(t => naKalemHesapla(t, tl));
+                if (!(tl > 0)) {
+                    el.innerHTML = `<div style="text-align:center; color:var(--text-muted); font-size:13px; padding:14px;">${naDurum.mod === 'para' ? 'Tutar girin.' : 'Miktar girin.'}</div>`;
+                    return kalemler;
+                }
+                el.innerHTML = kalemler.map(k => {
+                    if (!k.birimFiyat) return `<div class="list-item na-kalem yetmez"><div><div class="na-kalem-isim">${esc(naIsim(k.t))}</div><div class="na-kalem-alt">fiyat bilgisi yok</div></div></div>`;
+                    const yetmez = k.miktar <= 0;
+                    const alt = yetmez
+                        ? `birim ${fiyatMetni(k.birimFiyat)} · ${naParaMetni(Math.ceil((k.birimFiyat - tl) * 100) / 100)} daha gerekir`
+                        : `birim ${fiyatMetni(k.birimFiyat)}${k.artan >= 0.01 ? ` · ${naParaMetni(k.artan)} artar` : ''}`;
+                    return `<div class="list-item na-kalem ${yetmez ? 'yetmez' : ''}">
+                        <div><div class="na-kalem-isim">${esc(naIsim(k.t))}</div><div class="na-kalem-alt">${alt}</div></div>
+                        <div class="na-kalem-sag"><div class="na-kalem-miktar">${naSayiYaz(k.miktar, naTaneMi(k.t) ? 0 : 2)}</div><div class="na-kalem-birim">${naBirim(k.t)}</div></div>
+                    </div>`;
+                }).join('');
+                return kalemler;
+            };
+            const altinKalemleri = listeCiz(NA_ALTIN, 'naAltinListe');
+            const digerKalemleri = listeCiz(NA_DIGER, 'naDigerListe');
+            naSonSonuc = { baslik, tl, kalemler: altinKalemleri.concat(digerKalemleri) };
+        }
+
+        async function neAlirimPaylas(btn) {
+            const s = naSonSonuc;
+            if (!s || !(s.tl > 0)) { alert('Önce bir tutar ya da miktar girin.'); return; }
+            const satirlar = s.kalemler.filter(k => k.miktar > 0).map(k =>
+                `• ${naIsim(k.t)}: ${naSayiYaz(k.miktar, naTaneMi(k.t) ? 0 : 2)} ${naBirim(k.t)}${k.artan >= 0.01 ? ` (${naParaMetni(k.artan)} artar)` : ''}`);
+            const metin = `Kasam · Ne Alırım?\n${s.baslik}\n${satirlar.join('\n')}\n\nGüncel satış fiyatlarıyla; kuyumcu fiyatı farklı olabilir.`;
+            try {
+                if (navigator.share) { await navigator.share({ title: 'Ne Alırım?', text: metin }); return; }
+            } catch (e) { if (e && e.name === 'AbortError') return; }
+            try {
+                await navigator.clipboard.writeText(metin);
+                if (btn) { const eski = btn.innerText; btn.innerText = '✅ Panoya kopyalandı'; setTimeout(() => { btn.innerText = eski; }, 1500); }
+            } catch (e) { prompt('Sonucu kopyalayın:', metin); }
         }
 
         // ===== V3: HESAPLAMA ARACI =====
