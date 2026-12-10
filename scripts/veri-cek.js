@@ -54,6 +54,24 @@ async function altinGetir() {
 }
 
 // ============================================================
+// GÜMÜŞ — altin.doviz.com/gumus (önce Harem kuyumcu fiyatı, yoksa piyasa)
+// ekeo gümüş fiyatı vermiyor. Aynı çözümleme worker/kasam-kaydedici.js'de de var.
+// ============================================================
+async function gumusGetir() {
+    const text = await duzMetinAl('https://altin.doviz.com/gumus', 15000, 400000);
+    let m = text.match(/Harem\s+([\d.]{1,7},\d{2})\s+([\d.]{1,7},\d{2})\s+[\d.]{1,7},\d{2}\s+%/);
+    let kaynak = 'Harem (altin.doviz.com)';
+    if (!m) {
+        m = text.match(/Alış\s*\/\s*Satış\s+([\d.]{1,7},\d{2})\s*\/\s*([\d.]{1,7},\d{2})/);
+        kaynak = 'altin.doviz.com';
+    }
+    if (!m) throw new Error('Gümüş fiyatı bulunamadı - sayfa yapısı değişmiş olabilir');
+    const gumusa = sayi(m[1]), gumuss = sayi(m[2]);
+    if (!(gumusa > 0) || !(gumuss > 0)) throw new Error('Gümüş fiyatı geçersiz');
+    return { gumusa, gumuss, gumusKaynak: kaynak };
+}
+
+// ============================================================
 // DÖVİZ — kur.doviz.com (serbest piyasa tablosu, ~50 kur)
 // ============================================================
 async function dovizGetir() {
@@ -109,8 +127,8 @@ async function piyasaGetir() {
 async function calistir() {
     const sonuc = {};
 
-    const [altinSonuc, dovizSonuc, piyasaSonuc] = await Promise.allSettled([
-        altinGetir(), dovizGetir(), piyasaGetir()
+    const [altinSonuc, dovizSonuc, piyasaSonuc, gumusSonuc] = await Promise.allSettled([
+        altinGetir(), dovizGetir(), piyasaGetir(), gumusGetir()
     ]);
 
     if (altinSonuc.status === 'fulfilled') {
@@ -132,6 +150,13 @@ async function calistir() {
     } else {
         console.error('Piyasa hatası:', piyasaSonuc.reason.message);
         sonuc.piyasaHata = piyasaSonuc.reason.message;
+    }
+
+    if (gumusSonuc.status === 'fulfilled') {
+        Object.assign(sonuc, gumusSonuc.value);
+    } else {
+        console.error('Gümüş hatası:', gumusSonuc.reason.message);
+        sonuc.gumusHata = gumusSonuc.reason.message;
     }
 
     sonuc.guncellemeZamani = new Date().toISOString();

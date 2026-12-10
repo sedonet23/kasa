@@ -34,6 +34,11 @@
         firebase.initializeApp(firebaseConfig);
         const db = firebase.firestore();
 
+        // Son bulut hatası yan menüde gösterilir (telefonda konsol yok)
+        function bulutHatasi(e) {
+            window.sonBulutHatasi = { zaman: Date.now(), mesaj: String((e && (e.code || e.message)) || e) };
+        }
+
         // Firestore tek bir toplu yazımda en fazla 500 işlem kabul eder; uzun listeler
         // bu sınırı aşınca kayıt sessizce başarısız oluyordu. İşlemler parçalara bölünür.
         async function topluIslemCalistir(islemler) {
@@ -63,7 +68,7 @@
                 veriListesi.forEach((item, i) => islemler.push(b => b.set(ref.doc(`item_${i}`), item)));
                 await topluIslemCalistir(islemler);
             } catch (e) {
-                console.error("Firestore kayıt hatası:", e);
+                console.error("Firestore kayıt hatası:", e); bulutHatasi(e);
             }
         };
 
@@ -75,7 +80,7 @@
                 dokumanlar.sort((a, b) => itemNumarasi(a.id) - itemNumarasi(b.id));
                 return dokumanlar.map(d => d.data());
             } catch (e) {
-                console.error("Firestore okuma hatası:", e);
+                console.error("Firestore okuma hatası:", e); bulutHatasi(e);
                 return null;
             }
         };
@@ -88,7 +93,7 @@
                 mevcut.forEach(d => islemler.push(b => b.delete(d.ref)));
                 await topluIslemCalistir(islemler);
             } catch (e) {
-                console.error("Firestore koleksiyon temizleme hatası:", e);
+                console.error("Firestore koleksiyon temizleme hatası:", e); bulutHatasi(e);
             }
         };
 
@@ -100,7 +105,7 @@
                     e => console.error("Firestore dinleme hatası:", e)
                 );
             } catch (e) {
-                console.error("Firestore dinleme hatası:", e);
+                console.error("Firestore dinleme hatası:", e); bulutHatasi(e);
                 return null;
             }
         };
@@ -134,7 +139,7 @@
                 });
                 return liste;
             } catch (e) {
-                console.error("Firestore günlük geçmiş okuma hatası:", e);
+                console.error("Firestore günlük geçmiş okuma hatası:", e); bulutHatasi(e);
                 return null;
             }
         };
@@ -147,7 +152,7 @@
                     { merge: true }
                 );
             } catch (e) {
-                console.error("Firestore günlük kayıt hatası:", e);
+                console.error("Firestore günlük kayıt hatası:", e); bulutHatasi(e);
             }
         };
 
@@ -162,7 +167,7 @@
                     else t.update(ref, { kayitlar: kalan });
                 });
             } catch (e) {
-                console.error("Firestore günlük kayıt silme hatası:", e);
+                console.error("Firestore günlük kayıt silme hatası:", e); bulutHatasi(e);
             }
         };
 
@@ -192,7 +197,7 @@
             try {
                 await db.collection(koleksiyon).doc(`item_${index}`).set(item);
             } catch (e) {
-                console.error("Firestore tekil kayıt hatası:", e);
+                console.error("Firestore tekil kayıt hatası:", e); bulutHatasi(e);
             }
         };
 
@@ -214,7 +219,7 @@
                 batch.delete(db.collection(koleksiyon).doc(`item_${toplamUzunluk}`));
                 await batch.commit();
             } catch (e) {
-                console.error("Firestore tekil silme hatası:", e);
+                console.error("Firestore tekil silme hatası:", e); bulutHatasi(e);
             }
         };
 
@@ -356,6 +361,7 @@
         .side-menu-item:hover { background: var(--panel-bg); }
         .side-menu-item.btn-active { background: var(--accent-color); color: #000 !important; }
 
+        .side-menu-durum { padding: 6px 18px 12px; font-size: 11px; line-height: 1.5; color: var(--text-muted); }
         .side-menu-divider {
             height: 1px;
             background: var(--border);
@@ -597,7 +603,9 @@
 
         /* Grafik sayfası: gün gün gruplanmış kayıt geçmişi */
         .gecmis-tarih { background: var(--input-bg); color: var(--text-color); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-size: 13px; }
-        .gecmis-ozet { font-size: 12px; color: var(--text-muted); margin: -2px 2px 10px; min-height: 15px; }
+        .gecmis-ozet-satir { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin: -2px 2px 10px; }
+        .gecmis-ozet { font-size: 12px; color: var(--text-muted); min-height: 15px; flex: 1; }
+        .gecmis-indir { margin-left: 0; flex-shrink: 0; font-size: 12px; padding: 4px 10px; }
         .gecmis-gun { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
         .gecmis-gun-baslik { width: 100%; display: flex; flex-direction: column; gap: 3px; padding: 11px 14px; background: none; border: none; color: var(--text-color); text-align: left; cursor: pointer; font-family: inherit; }
         .gecmis-gun-satir { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
@@ -857,6 +865,8 @@
         <input type="file" id="tamYedekDosya" accept="application/json,.json" style="display:none" onchange="tamYedekYukle(event); menuKapat();">
         <div class="side-menu-divider"></div>
         <button class="side-menu-item" id="themeBtn" onclick="temaDegistir()">☀️ Açık</button>
+        <div class="side-menu-divider"></div>
+        <div id="bulutDurumu" class="side-menu-durum"></div>
     </div>
 
     <div class="header">
@@ -960,6 +970,18 @@
                         </div>
                     </div>
 
+                    <div class="price-row" onclick="altinDetayAc('gumus')">
+                        <div class="price-row-icon">
+                            <svg width="38" height="38" viewBox="0 0 40 40"><rect x="4" y="10" width="32" height="20" rx="3" fill="#9aa3ad"/><rect x="7" y="13" width="26" height="14" rx="2" fill="#d5dbe1"/><text x="20" y="23.5" text-anchor="middle" font-size="9" font-weight="bold" fill="#4a525a">Ag</text></svg>
+                        </div>
+                        <div class="price-row-name">Gümüş</div>
+                        <div class="price-row-cols">
+                            <div class="price-col-item"><div class="price-col-label">Alış</div><div class="price-col-buy" id="p-gumusa">—</div></div>
+                            <div class="price-col-item"><div class="price-col-label">Satış</div><div class="price-col-sell" id="p-gumuss">—</div></div>
+                            <div class="price-col-item"><div class="price-col-label">Değişim</div><div id="ch-gumus" class="price-change sabit">—</div></div>
+                        </div>
+                    </div>
+
                 </div>
             </div>
 
@@ -1009,6 +1031,8 @@
                     <button class="filtre-btn" onclick="filtreAyarla('ceyrek', this)">Çeyrek</button>
                     <button class="filtre-btn" onclick="filtreAyarla('yarim', this)">Yarım</button>
                     <button class="filtre-btn" onclick="filtreAyarla('ata', this)">Tam</button>
+                    <button class="filtre-btn" onclick="filtreAyarla('gumus', this)">Gümüş</button>
+                    <button class="filtre-btn" onclick="filtreAyarla('doviz', this)">Döviz</button>
                 </div>
                 <div id="investmentList" class="list-container"></div>
             </div>
@@ -1037,6 +1061,7 @@
                         <button class="filtre-btn" onclick="grafikTuruSec('ceyrek', this)">Çeyrek</button>
                         <button class="filtre-btn" onclick="grafikTuruSec('yarim', this)">Yarım</button>
                         <button class="filtre-btn" onclick="grafikTuruSec('ata', this)">Tam</button>
+                        <button class="filtre-btn" onclick="grafikTuruSec('gumus', this)">Gümüş</button>
                     </div>
                     <div class="filtre-row" id="grafikPeriyotRow">
                         <button class="filtre-btn aktif" onclick="grafikPeriyotSec('gunluk', this)">Günlük</button>
@@ -1088,7 +1113,10 @@
                         <button class="filtre-btn" data-aralik="30" onclick="gecmisAralikSec('fiyat', '30')">Son 30 Gün</button>
                         <button class="filtre-btn" data-aralik="tumu" onclick="gecmisAralikSec('fiyat', 'tumu')">Tüm Kayıtlar</button>
                     </div>
-                    <div id="fiyatGecmisOzet" class="gecmis-ozet"></div>
+                    <div class="gecmis-ozet-satir">
+                        <div id="fiyatGecmisOzet" class="gecmis-ozet"></div>
+                        <button class="btn-refresh gecmis-indir" onclick="gecmisExcelIndir('fiyat', this)" title="Tüm fiyat kayıtlarını Excel dosyası olarak indir">⬇️ Excel</button>
+                    </div>
                     <div id="fiyatGecmisListesi" class="list-container"></div>
                 </div>
             </div>
@@ -1136,7 +1164,10 @@
                         <button class="filtre-btn" data-aralik="30" onclick="gecmisAralikSec('varlik', '30')">Son 30 Gün</button>
                         <button class="filtre-btn" data-aralik="tumu" onclick="gecmisAralikSec('varlik', 'tumu')">Tüm Kayıtlar</button>
                     </div>
-                    <div id="varlikGecmisOzet" class="gecmis-ozet"></div>
+                    <div class="gecmis-ozet-satir">
+                        <div id="varlikGecmisOzet" class="gecmis-ozet"></div>
+                        <button class="btn-refresh gecmis-indir" onclick="gecmisExcelIndir('varlik', this)" title="Bu hesabın tüm varlık kayıtlarını Excel dosyası olarak indir">⬇️ Excel</button>
+                    </div>
                     <div id="varlikGecmisListesi" class="list-container"></div>
                 </div>
             </div>
@@ -1267,6 +1298,8 @@
             <option value="yarima">Yarım Altın — Alış</option>
             <option value="atas">Tam Altın — Satış</option>
             <option value="ataa">Tam Altın — Alış</option>
+            <option value="gumuss">Gümüş — Satış</option>
+            <option value="gumusa">Gümüş — Alış</option>
         </select>
 
         <label style="font-size: 12px; color: var(--text-muted);">Koşul:</label>
@@ -1304,6 +1337,10 @@
             <option value="ceyrek">Çeyrek Altın (Adet)</option>
             <option value="yarim">Yarım Altın (Adet)</option>
             <option value="ata">Tam Altın (Adet)</option>
+            <option value="gumus">Gümüş (Gram)</option>
+            <option value="dvz_USD">Dolar (USD)</option>
+            <option value="dvz_EUR">Euro (EUR)</option>
+            <option value="dvz_GBP">Sterlin (GBP)</option>
         </select>
 
         <label style="font-size: 12px; color: var(--text-muted);">Hedef Miktar:</label>
@@ -1370,17 +1407,24 @@
 
         <label style="font-size: 12px; color: var(--text-muted);">İşlem Türü:</label>
         <select id="mIslem" onchange="islemDegisti()">
-            <option value="alis">📥 Alış (Altın Aldım)</option>
-            <option value="satis">📤 Satış (Altın Sattım)</option>
+            <option value="alis">📥 Alış (Aldım)</option>
+            <option value="satis">📤 Satış (Sattım)</option>
         </select>
 
-        <label style="font-size: 12px; color: var(--text-muted);">Altın Türü:</label>
-        <select id="mType" onchange="turDegisti()">            <option value="gram24">24A Has</option>
-            <option value="gram24_1g">24 Ayar 1 Gram Altın</option>
-            <option value="gram22">22 Ayar Bilezik</option>
-            <option value="ceyrek">Çeyrek Altın</option>
-            <option value="yarim">Yarım Altın</option>
-            <option value="ata">Tam Altın</option>
+        <label style="font-size: 12px; color: var(--text-muted);">Varlık Türü:</label>
+        <select id="mType" onchange="turDegisti()">
+            <optgroup label="Altın">
+                <option value="gram24">24A Has</option>
+                <option value="gram24_1g">24 Ayar 1 Gram Altın</option>
+                <option value="gram22">22 Ayar Bilezik</option>
+                <option value="ceyrek">Çeyrek Altın</option>
+                <option value="yarim">Yarım Altın</option>
+                <option value="ata">Tam Altın</option>
+            </optgroup>
+            <optgroup label="Gümüş">
+                <option value="gumus">Gümüş (Gram)</option>
+            </optgroup>
+            <optgroup label="Döviz" id="mTypeDovizGrup"></optgroup>
         </select>
 
         <label for="mAmount" style="font-size: 12px; color: var(--text-muted);">Miktar (Adet/Gram):</label>
@@ -1390,10 +1434,10 @@
             Birim Fiyat (TL):
             <span id="livePriceInfo" class="live-label-info">Güncel fiyat yüklendi</span>
         </label>
-        <input type="number" id="mUnitPrice" placeholder="Örn: 6580" oninput="birimFiyatDegisti()">
+        <input type="number" id="mUnitPrice" step="any" placeholder="Örn: 6580" oninput="birimFiyatDegisti()">
 
         <label style="font-size: 12px; color: var(--text-muted);" id="mCostLabel">Toplam Tutar (TL):</label>
-        <input type="number" id="mCost" placeholder="Örn: 10370" oninput="maliyetDegisti()">
+        <input type="number" id="mCost" step="any" placeholder="Örn: 10370" oninput="maliyetDegisti()">
 
         <label style="font-size: 12px; color: var(--text-muted);">Not / Açıklama:</label>
         <input type="text" id="mNote" placeholder="Örn: Kuyumcu">
@@ -1446,6 +1490,12 @@
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
             <div><label style="font-size: 11px; color: var(--text-muted);">Satış (TL)</label><input type="number" id="cfg-atas"></div>
             <div><label style="font-size: 11px; color: var(--text-muted);">Alış (TL)</label><input type="number" id="cfg-ataa"></div>
+        </div>
+
+        <div style="font-size: 12px; font-weight: bold; color: var(--text-muted); margin: 10px 0 6px;">📌 Gümüş (Gram)</div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <div><label style="font-size: 11px; color: var(--text-muted);">Satış (TL)</label><input type="number" step="any" id="cfg-gumuss"></div>
+            <div><label style="font-size: 11px; color: var(--text-muted);">Alış (TL)</label><input type="number" step="any" id="cfg-gumusa"></div>
         </div>
 
         <div style="display: flex; gap: 10px; margin-top: 15px;">
@@ -1747,6 +1797,7 @@
 
         // YAN MENÜ
         function menuAc() {
+            bulutDurumunuGoster();
             document.getElementById('sideMenu').classList.add('acik');
             document.getElementById('sideMenuOverlay').classList.add('acik');
         }
@@ -1831,6 +1882,7 @@
             temaYukle();
             sahiplerYukle();
             sahipBulutEsitlemeBaslat();
+            kaydediciDinle();
 
             // 1. ADIM: localStorage'dan aninda goster (sifir bekleme)
             try { const p = JSON.parse(localStorage.getItem("kasam_son_fiyatlar")); if (p && p.gram24s > 0) canliFiyatlar = p; } catch(e) {}
@@ -1947,7 +1999,8 @@
             'ch-gram22': 'gram22s',
             'ch-ceyrek': 'ceyreks',
             'ch-yarim':  'yarims',
-            'ch-ata':    'atas'
+            'ch-ata':    'atas',
+            'ch-gumus':  'gumuss'
         };
 
         function degisimYuzdeleriniGuncelle() {
@@ -2003,7 +2056,8 @@
                 ['p-gram22s', 'gram22s'], ['p-gram22a', 'gram22a'],
                 ['p-ceyreks', 'ceyreks'], ['p-ceyreka', 'ceyreka'],
                 ['p-yarims',  'yarims'],  ['p-yarima',  'yarima'],
-                ['p-atas',    'atas'],    ['p-ataa',    'ataa']
+                ['p-atas',    'atas'],    ['p-ataa',    'ataa'],
+                ['p-gumuss',  'gumuss'],  ['p-gumusa',  'gumusa']
             ];
 
             tums.forEach(([elId, key]) => {
@@ -2011,7 +2065,7 @@
                 if (!el) return;
                 const yeniFiyat = canliFiyatlar[key] || 0;
                 const eskiFiyat = oncekiFiyatlar[key] || 0;
-                el.innerText = "₺" + yeniFiyat.toLocaleString('tr-TR');
+                el.innerText = yeniFiyat > 0 ? fiyatMetni(yeniFiyat) : '—';
 
                 // Anlık renk flash
                 if (eskiFiyat > 0 && yeniFiyat !== eskiFiyat) {
@@ -2042,6 +2096,8 @@
             document.getElementById("cfg-yarima").value = canliFiyatlar.yarima;
             document.getElementById("cfg-atas").value = canliFiyatlar.atas;
             document.getElementById("cfg-ataa").value = canliFiyatlar.ataa;
+            document.getElementById("cfg-gumuss").value = canliFiyatlar.gumuss || '';
+            document.getElementById("cfg-gumusa").value = canliFiyatlar.gumusa || '';
             document.getElementById("priceConfigModal").style.display = "block";
         }
 
@@ -2059,9 +2115,11 @@
             // 24A Gr alanları boş bırakılırsa mevcut değer korunur (eskiden sıfırlanıyordu)
             const g1s = Math.round(parseFloat(document.getElementById("cfg-g24_1gs").value)) || canliFiyatlar.gram24_1g_s || 0;
             const g1a = Math.round(parseFloat(document.getElementById("cfg-g24_1ga").value)) || canliFiyatlar.gram24_1g_a || 0;
+            const gumuss = parseFloat(document.getElementById("cfg-gumuss").value) || canliFiyatlar.gumuss || 0;
+            const gumusa = parseFloat(document.getElementById("cfg-gumusa").value) || canliFiyatlar.gumusa || 0;
 
             if (g24s > 0 && ceyreks > 0 && atas > 0) {
-                canliFiyatlar = { gram24s: g24s, gram24a: g24a, gram24_1g_s: g1s, gram24_1g_a: g1a, gram22s: g22s, gram22a: g22a, ceyreks, ceyreka, yarims, yarima, atas, ataa };
+                canliFiyatlar = { gram24s: g24s, gram24a: g24a, gram24_1g_s: g1s, gram24_1g_a: g1a, gram22s: g22s, gram22a: g22a, ceyreks, ceyreka, yarims, yarima, atas, ataa, gumuss, gumusa };
                 localStorage.setItem("kasam_son_fiyatlar", JSON.stringify(canliFiyatlar));
                 localStorage.setItem("kasam_son_fiyat_zamani", new Date().toISOString());
                 fiyatlariEkranaYaz();
@@ -2108,6 +2166,48 @@
             throw sonHata;
         }
 
+        // ===== GÜMÜŞ FİYATI =====
+        // ekeo gümüş fiyatı vermiyor. Sıra: fiyat kaydedici Worker'ın nabız dokümanı
+        // (ayarlar/kaydedici, en fazla 5 dk eski) → GitHub Actions yedek JSON'u → son bilinen.
+        let kaydediciNabzi = null;
+        let gumusYedekSonDeneme = 0;
+        function gumusKoru(kaynak) {
+            const k = kaynak || {};
+            return {
+                gumuss: k.gumuss > 0 ? k.gumuss : (canliFiyatlar.gumuss || 0),
+                gumusa: k.gumusa > 0 ? k.gumusa : (canliFiyatlar.gumusa || 0)
+            };
+        }
+        function kaydediciAktifMi() {
+            return !!(kaydediciNabzi && kaydediciNabzi.sonCalisma &&
+                Date.now() - new Date(kaydediciNabzi.sonCalisma).getTime() < 15 * 60000);
+        }
+        async function gumusFiyatiniGuncelle() {
+            if (kaydediciAktifMi() && kaydediciNabzi.fiyat && kaydediciNabzi.fiyat.gumuss > 0) {
+                canliFiyatlar.gumuss = kaydediciNabzi.fiyat.gumuss;
+                canliFiyatlar.gumusa = kaydediciNabzi.fiyat.gumusa || 0;
+                return;
+            }
+            if (Date.now() - gumusYedekSonDeneme < 10 * 60000 && canliFiyatlar.gumuss > 0) return;
+            gumusYedekSonDeneme = Date.now();
+            try {
+                const r = await fetch(VERI_JSON_URL + "?t=" + Date.now(), AbortSignal.timeout ? { signal: AbortSignal.timeout(8000) } : {});
+                if (!r.ok) return;
+                const d = await r.json();
+                // Bu arada kaydedicinin nabzı geldiyse onun daha yeni fiyatını ezme
+                if (d.gumuss > 0 && !kaydediciAktifMi()) { canliFiyatlar.gumuss = d.gumuss; canliFiyatlar.gumusa = d.gumusa || 0; }
+            } catch (e) { console.warn('Gümüş fiyatı alınamadı:', e); }
+        }
+
+        // Portföyde döviz varsa kurlar da düzenli yenilenir (eskiden yalnızca Döviz sayfası açılınca);
+        // cihazda hiç kur yoksa bir kez yüklenir ki işlem formu ve hesaplama aracı kuru bilsin.
+        async function dovizGerekirseYenile() {
+            if (!yatirimlarListesi.some(y => dovizTuruMu(y.type)) && dovizListesi.length > 0) return;
+            const son = localStorage.getItem('kasam_son_doviz_zamani');
+            if (son && Date.now() - new Date(son).getTime() < 5 * 60000) return;
+            try { await dovizFiyatlariniYukle(); } catch (e) { console.warn('Döviz kurları yenilenemedi:', e); }
+        }
+
         async function canliFiyatlariYukle() {
             const refreshBtn = document.querySelector('.btn-refresh');
             if (refreshBtn) refreshBtn.innerText = "⏳...";
@@ -2138,7 +2238,7 @@
             try {
                 const response = await fetchYenidenDene("https://kasam-altin-api.sedonet23.workers.dev/");
                 const data = await response.json();
-                canliFiyatlar = altiniIsle(data);
+                canliFiyatlar = { ...altiniIsle(data), ...gumusKoru() };
                 veriZamani = data.guncellemeZamani;
                 basarili = true;
                 kaynak = 'worker';
@@ -2151,7 +2251,7 @@
                     const yedekResponse = await fetch(VERI_JSON_URL + "?t=" + Date.now());
                     if (!yedekResponse.ok) throw new Error(`Yedek JSON hatası: ${yedekResponse.status}`);
                     const yedekData = await yedekResponse.json();
-                    canliFiyatlar = altiniIsle(yedekData);
+                    canliFiyatlar = { ...altiniIsle(yedekData), ...gumusKoru(yedekData) };
                     veriZamani = yedekData.altinZamani || yedekData.guncellemeZamani;
                     basarili = true;
                     kaynak = 'yedek';
@@ -2167,6 +2267,12 @@
                     }
                 }
             }
+
+            await gumusFiyatiniGuncelle();
+            // Kurlar arka planda yenilenir; altın fiyatı ve geçmiş beklemesin
+            dovizGerekirseYenile().then(() => {
+                if (yatirimlarListesi.some(y => dovizTuruMu(y.type))) { listeyiEkranaBas(); varlikDegisimKontrolEt(); }
+            });
 
             if (basarili) {
                 localStorage.setItem("kasam_son_fiyatlar", JSON.stringify(canliFiyatlar));
@@ -2462,22 +2568,19 @@
         function seciliBirimFiyatAl() {
             const tur = document.getElementById("mType").value;
             const islem = document.getElementById("mIslem").value;
-            if (islem === "satis") {
-                if (tur === "gram24") return canliFiyatlar.gram24a;
-                if (tur === "gram24_1g") return canliFiyatlar.gram24_1g_a;
-                if (tur === "gram22") return canliFiyatlar.gram22a;
-                if (tur === "ceyrek") return canliFiyatlar.ceyreka;
-                if (tur === "yarim")  return canliFiyatlar.yarima;
-                if (tur === "ata")    return canliFiyatlar.ataa;
-            } else {
-                if (tur === "gram24") return canliFiyatlar.gram24s;
-                if (tur === "gram24_1g") return canliFiyatlar.gram24_1g_s;
-                if (tur === "gram22") return canliFiyatlar.gram22s;
-                if (tur === "ceyrek") return canliFiyatlar.ceyreks;
-                if (tur === "yarim")  return canliFiyatlar.yarims;
-                if (tur === "ata")    return canliFiyatlar.atas;
-            }
-            return 0;
+            // Satarken kuyumcunun/bankanın alış fiyatı, alırken satış fiyatı geçerli
+            return islem === "satis" ? turGuncelAlisFiyati(tur) : turGuncelSatisFiyati(tur);
+        }
+
+        // İşlem formundaki döviz seçenekleri (bilinen tüm kurlar + döviz listesinde gelenler)
+        function dovizSecenekleriniDoldur(eklenecekTur) {
+            const grup = document.getElementById('mTypeDovizGrup');
+            if (!grup) return;
+            const kodlar = Object.keys(DOVIZ_GORUNUM);
+            (dovizListesi || []).forEach(d => { if (d && d.kod && !kodlar.includes(d.kod)) kodlar.push(d.kod); });
+            if (eklenecekTur && dovizTuruMu(eklenecekTur) && !kodlar.includes(dovizKodu(eklenecekTur))) kodlar.push(dovizKodu(eklenecekTur));
+            if (grup.childElementCount === kodlar.length) return;
+            grup.innerHTML = kodlar.map(k => `<option value="${DOVIZ_ON_EK}${esc(k)}">${esc(dovizGorunumAl(k).ad)} (${esc(k)})</option>`).join('');
         }
 
         function islemDegisti() {
@@ -2494,17 +2597,30 @@
             if (infoEl) infoEl.innerText = `(${islem === "satis" ? "Alış" : "Satış"} Fiyatı)`;
             // Miktar label dinamik
             const amountLabel = document.querySelector('#addModal label[for="mAmount"]') || document.querySelector('#addModal label');
-            const birimAdi = (tur === "gram24" || tur === "gram24_1g" || tur === "gram22") ? "Gram" : "Adet";
-            if (amountLabel) amountLabel.childNodes[0].textContent = `Miktar (${birimAdi}): `;
+            if (amountLabel) amountLabel.childNodes[0].textContent = `Miktar (${miktarBirimi(tur)}): `;
             // Yeni kayit modunda (editIndex == -1) tur degisince guncel fiyati her zaman yaz
             const editIndex = parseInt(document.getElementById("editIndex").value);
             const unitEl = document.getElementById("mUnitPrice");
-            if (unitEl && birim > 0 && editIndex === -1) {
-                unitEl.value = birim;
-                birimFiyatDegisti();
+            if (unitEl && editIndex === -1) {
+                if (birim > 0) {
+                    unitEl.value = birim;
+                    birimFiyatDegisti();
+                } else {
+                    unitEl.value = ''; // başka türün fiyatı yanlışlıkla kalmasın
+                    if (dovizTuruMu(tur) && !turDegistiDovizYukleniyor) {
+                        // Kur henüz cihazda yoksa yükle, gelince formu yeniden doldur
+                        turDegistiDovizYukleniyor = true;
+                        dovizFiyatlariniYukle().finally(() => {
+                            turDegistiDovizYukleniyor = false;
+                            if (document.getElementById('addModal').style.display === 'block' &&
+                                document.getElementById('mType').value === tur && seciliBirimFiyatAl() > 0) turDegisti();
+                        });
+                    }
+                }
             }
             if (document.getElementById("mAmount").value) miktarDegisti();
         }
+        let turDegistiDovizYukleniyor = false;
 
         function birimFiyatDegisti() {
             // Birim fiyat değişince toplam tutarı güncelle
@@ -2543,18 +2659,41 @@
             if (type === "ceyrek") return `<svg width="32" height="32" viewBox="0 0 40 40"><ellipse cx="20" cy="21" rx="16" ry="10" fill="#C8960A"/><ellipse cx="20" cy="18" rx="16" ry="10" fill="#F5A623"/><ellipse cx="20" cy="18" rx="12" ry="7" fill="#E8920F"/><ellipse cx="20" cy="18" rx="8" ry="4.5" fill="#F5A623"/><text x="20" y="21" text-anchor="middle" font-size="8" font-weight="bold" fill="#7a4a00">Ç</text></svg>`;
             if (type === "yarim")  return `<svg width="32" height="32" viewBox="0 0 40 40"><ellipse cx="20" cy="21" rx="16" ry="10" fill="#C8960A"/><ellipse cx="20" cy="18" rx="16" ry="10" fill="#F5A623"/><ellipse cx="20" cy="18" rx="12" ry="7" fill="#E8920F"/><ellipse cx="20" cy="18" rx="8" ry="4.5" fill="#F5A623"/><text x="20" y="21" text-anchor="middle" font-size="8" font-weight="bold" fill="#7a4a00">Y</text></svg>`;
             if (type === "ata")    return `<svg width="32" height="32" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#C8960A"/><circle cx="20" cy="20" r="15" fill="#F5A623"/><circle cx="20" cy="20" r="11" fill="#E8920F"/><circle cx="20" cy="20" r="7" fill="#F5A623"/><text x="20" y="24" text-anchor="middle" font-size="8" font-weight="bold" fill="#7a4a00">TAM</text></svg>`;
+            if (type === "gumus")  return `<svg width="32" height="32" viewBox="0 0 40 40"><rect x="5" y="11" width="30" height="18" rx="3" fill="#9aa3ad"/><rect x="8" y="14" width="24" height="12" rx="2" fill="#d5dbe1"/><text x="20" y="23.5" text-anchor="middle" font-size="8" font-weight="bold" fill="#4a525a">Ag</text></svg>`;
+            if (dovizTuruMu(type)) {
+                const g = dovizGorunumAl(dovizKodu(type));
+                return `<svg width="32" height="32" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="${g.renk}"/><circle cx="20" cy="20" r="14" fill="${g.renk}cc"/><text x="20" y="25" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">${esc(g.sembol)}</text></svg>`;
+            }
             return "&#127885;";
         }
 
+        // ===== VARLIK TÜRLERİ: altın, gümüş ve döviz =====
+        // Döviz yatırımları "dvz_USD", "dvz_EUR" gibi türlerle saklanır; fiyatı döviz listesinden gelir.
+        const DOVIZ_ON_EK = 'dvz_';
+        function dovizTuruMu(t) { return typeof t === 'string' && t.startsWith(DOVIZ_ON_EK); }
+        function dovizKodu(t) { return t.slice(DOVIZ_ON_EK.length); }
+
         // YARDIMCI: Miktar birimi
         function miktarBirimi(type) {
-            return (type === "gram24" || type === "gram24_1g" || type === "gram22") ? "Gram" : "Adet";
+            if (dovizTuruMu(type)) return dovizKodu(type);
+            return (type === "gram24" || type === "gram24_1g" || type === "gram22" || type === "gumus") ? "Gram" : "Adet";
+        }
+        function kisaBirim(type) {
+            const b = miktarBirimi(type);
+            return b === 'Gram' ? 'gr' : b === 'Adet' ? 'adet' : b;
+        }
+
+        // Altın fiyatları tam sayı; döviz ve gümüş kuruşlu gösterilir
+        function fiyatYuvarla(x) { return x >= 1000 ? Math.round(x) : Math.round(x * 10000) / 10000; }
+        function fiyatMetni(x) {
+            const v = Number(x) || 0;
+            return '₺' + v.toLocaleString('tr-TR', { maximumFractionDigits: v >= 1000 ? 0 : (v < 10 ? 4 : 2) });
         }
 
         // YARDIMCI: İşlemin birim fiyatı (kayıttaki birim fiyat, yoksa tutar / miktar)
         function kayitBirimFiyati(item) {
             if (item.unitPrice > 0) return item.unitPrice;
-            return item.amount > 0 ? Math.round(item.cost / item.amount) : 0;
+            return item.amount > 0 ? fiyatYuvarla(item.cost / item.amount) : 0;
         }
 
         // YARDIMCI: Tur bilgisi ve net poz1syon hesaplama (Varlik Ozeti ve ozet kartlar icin paylasilir)
@@ -2564,12 +2703,26 @@
             gram22:  { isim: "22 Ayar Bilezik", birim: "Gram" },
             ceyrek:  { isim: "Çeyrek Altın",    birim: "Adet" },
             yarim:   { isim: "Yarım Altın",     birim: "Adet" },
-            ata:     { isim: "Tam Altın",       birim: "Adet" }
+            ata:     { isim: "Tam Altın",       birim: "Adet" },
+            gumus:   { isim: "Gümüş",           birim: "Gram" }
         };
+
+        function turBilgi(t) {
+            if (TUR_BILGI[t]) return TUR_BILGI[t];
+            if (dovizTuruMu(t)) return { isim: dovizGorunumAl(dovizKodu(t)).ad, birim: dovizKodu(t) };
+            return { isim: String(t), birim: '' };
+        }
+
+        // Hesaplamaya giren türler: sabit altın/gümüş türleri + portföyde geçen dövizler
+        function portfoyTurleri() {
+            const turler = Object.keys(TUR_BILGI);
+            yatirimlarListesi.forEach(y => { if (y && y.type && !turler.includes(y.type)) turler.push(y.type); });
+            return turler;
+        }
 
         function netPozisyonlariHesapla() {
             const ozet = {};
-            Object.keys(TUR_BILGI).forEach(t => ozet[t] = { net: 0, maliyet: 0 });
+            portfoyTurleri().forEach(t => ozet[t] = { net: 0, maliyet: 0 });
 
             yatirimlarListesi.forEach(item => {
                 if (!ozet[item.type]) return;
@@ -2591,12 +2744,18 @@
             return ozet;
         }
 
-        const TUR_ALIS_FIYAT_KEY = { gram24: 'gram24a', gram24_1g: 'gram24_1g_a', gram22: 'gram22a', ceyrek: 'ceyreka', yarim: 'yarima', ata: 'ataa' };
-        const TUR_SATIS_FIYAT_KEY = { gram24: 'gram24s', gram24_1g: 'gram24_1g_s', gram22: 'gram22s', ceyrek: 'ceyreks', yarim: 'yarims', ata: 'atas' };
+        const TUR_ALIS_FIYAT_KEY = { gram24: 'gram24a', gram24_1g: 'gram24_1g_a', gram22: 'gram22a', ceyrek: 'ceyreka', yarim: 'yarima', ata: 'ataa', gumus: 'gumusa' };
+        const TUR_SATIS_FIYAT_KEY = { gram24: 'gram24s', gram24_1g: 'gram24_1g_s', gram22: 'gram22s', ceyrek: 'ceyreks', yarim: 'yarims', ata: 'atas', gumus: 'gumuss' };
+        function dovizKuru(t, alan) {
+            const d = (dovizListesi || []).find(x => x.kod === dovizKodu(t));
+            return d && d[alan] > 0 ? d[alan] : 0;
+        }
         function turGuncelAlisFiyati(t) {
+            if (dovizTuruMu(t)) return dovizKuru(t, 'alis');
             return TUR_ALIS_FIYAT_KEY[t] ? canliFiyatlar[TUR_ALIS_FIYAT_KEY[t]] || 0 : 0;
         }
         function turGuncelSatisFiyati(t) {
+            if (dovizTuruMu(t)) return dovizKuru(t, 'satis');
             return TUR_SATIS_FIYAT_KEY[t] ? canliFiyatlar[TUR_SATIS_FIYAT_KEY[t]] || 0 : 0;
         }
 
@@ -2610,6 +2769,7 @@
             const filtreli = yatirimlarListesi.filter(item => {
                 if (aktifFiltre === 'hepsi') return true;
                 if (aktifFiltre === 'alis' || aktifFiltre === 'satis') return (item.islem || 'alis') === aktifFiltre;
+                if (aktifFiltre === 'doviz') return dovizTuruMu(item.type);
                 return item.type === aktifFiltre;
             });
 
@@ -2629,16 +2789,8 @@
             sirali.forEach((item) => {
                 const index = item._idx;
                 const islem = item.islem || "alis";
-                let isim = "";
-                let guncelAlisFiyati = 0;
-                let guncelSatisFiyati = 0;
-
-                if (item.type === "gram24") { guncelSatisFiyati = canliFiyatlar.gram24s; guncelAlisFiyati = canliFiyatlar.gram24a; isim = "24A Has"; }
-                else if (item.type === "gram24_1g") { guncelSatisFiyati = canliFiyatlar.gram24_1g_s; guncelAlisFiyati = canliFiyatlar.gram24_1g_a; isim = "24 Ayar 1 Gram Altın"; }
-                else if (item.type === "gram22") { guncelSatisFiyati = canliFiyatlar.gram22s; guncelAlisFiyati = canliFiyatlar.gram22a; isim = "22 Ayar Bilezik"; }
-                else if (item.type === "ceyrek") { guncelSatisFiyati = canliFiyatlar.ceyreks; guncelAlisFiyati = canliFiyatlar.ceyreka; isim = "Çeyrek Altın"; }
-                else if (item.type === "yarim")  { guncelSatisFiyati = canliFiyatlar.yarims;  guncelAlisFiyati = canliFiyatlar.yarima;  isim = "Yarım Altın"; }
-                else if (item.type === "ata")    { guncelSatisFiyati = canliFiyatlar.atas;    guncelAlisFiyati = canliFiyatlar.ataa;    isim = "Tam Altın"; }
+                const isim = turBilgi(item.type).isim;
+                const guncelAlisFiyati = turGuncelAlisFiyati(item.type);
 
                 let satButon = "";
                 let detay = "";
@@ -2660,10 +2812,7 @@
                 }
 
                 const birimFiyat = kayitBirimFiyati(item);
-                const kisaBirim = miktarBirimi(item.type) === 'Gram' ? 'gr' : 'adet';
-                const fiyatSatiri = islem === "alis"
-                    ? `Alış fiyatı <b style="color:var(--text-color);">₺${birimFiyat.toLocaleString('tr-TR')}</b>/${kisaBirim}`
-                    : `Satış fiyatı <b style="color:var(--text-color);">₺${birimFiyat.toLocaleString('tr-TR')}</b>/${kisaBirim}`;
+                const fiyatSatiri = `${islem === "alis" ? 'Alış' : 'Satış'} fiyatı <b style="color:var(--text-color);">${fiyatMetni(birimFiyat)}</b>/${kisaBirim(item.type)}`;
 
                 const itemHtml = `
                     <div class="list-item" onclick="detayGoster(${index})" style="cursor:pointer;">
@@ -2695,7 +2844,7 @@
             let tNetMaliyet = 0;
             let tNetAlisDeger = 0;
             let tNetSatisDeger = 0;
-            Object.keys(TUR_BILGI).forEach(t => {
+            portfoyTurleri().forEach(t => {
                 const net = ozet[t].net;
                 if (net <= 0) return;
                 tNetMaliyet += ozet[t].maliyet;
@@ -2742,7 +2891,7 @@
             let toplamGuncelDeger = 0;
             let varAdet = 0;
 
-            Object.keys(TUR_BILGI).forEach(t => {
+            portfoyTurleri().forEach(t => {
                 const net = ozet[t].net;
                 if (Math.abs(net) < 0.00001) return; // gosterme
                 varAdet++;
@@ -2767,9 +2916,9 @@
                         <div class="item-left">
                             <div class="item-icon" style="background:transparent; width:36px; height:36px;">${turIkonu(t)}</div>
                             <div>
-                                <div class="item-details-title">${TUR_BILGI[t].isim}</div>
-                                <div class="item-details-sub">${miktarStr} ${TUR_BILGI[t].birim} &bull; Alış ₺${guncelAlisFiyati.toLocaleString('tr-TR')} · Satış ₺${guncelSatisFiyati.toLocaleString('tr-TR')}</div>
-                                ${maliyet > 0 && net > 0 ? `<div class="item-details-sub">Ort. alış fiyatı <b style="color:var(--text-color);">₺${Math.round(maliyet / net).toLocaleString('tr-TR')}</b>/${TUR_BILGI[t].birim === 'Gram' ? 'gr' : 'adet'}</div>` : ''}
+                                <div class="item-details-title">${esc(turBilgi(t).isim)}</div>
+                                <div class="item-details-sub">${miktarStr} ${turBilgi(t).birim} &bull; Alış ${fiyatMetni(guncelAlisFiyati)} · Satış ${fiyatMetni(guncelSatisFiyati)}</div>
+                                ${maliyet > 0 && net > 0 ? `<div class="item-details-sub">Ort. alış fiyatı <b style="color:var(--text-color);">${fiyatMetni(fiyatYuvarla(maliyet / net))}</b>/${kisaBirim(t)}</div>` : ''}
                             </div>
                         </div>
                         <div class="item-right">
@@ -2785,7 +2934,7 @@
             });
 
             if (varAdet === 0) {
-                container.innerHTML = `<div style="text-align:center; color:var(--text-muted); font-size:13px; padding:15px;">Henüz elinizde altın bulunmuyor.</div>`;
+                container.innerHTML = `<div style="text-align:center; color:var(--text-muted); font-size:13px; padding:15px;">Henüz elinizde varlık bulunmuyor.</div>`;
             } else {
                 const toplamHtml = `
                     <div class="list-item" style="border-color: var(--accent-color);">
@@ -2793,13 +2942,13 @@
                             <div class="item-icon" style="color: var(--accent-color);">💰</div>
                             <div>
                                 <div class="item-details-title">Toplam Güncel Varlık Değeri</div>
-                                <div class="item-details-sub">Tüm altınların anlık alış ve satış karşılığı</div>
+                                <div class="item-details-sub">Tüm varlıkların anlık alış ve satış karşılığı</div>
                             </div>
                         </div>
                         <div class="item-right">
                             <div style="text-align:right;">
                                 <div style="font-size:13px; color:var(--green); font-weight:bold;">Alış ₺${Math.round(toplamGuncelDeger).toLocaleString('tr-TR')}</div>
-                                <div style="font-size:13px; color:var(--accent-color); font-weight:bold;">Satış ₺${Math.round(Object.keys(TUR_BILGI).reduce((s, tur) => { const net = ozet[tur].net; return s + (net > 0 ? net * turGuncelSatisFiyati(tur) : 0); }, 0)).toLocaleString('tr-TR')}</div>
+                                <div style="font-size:13px; color:var(--accent-color); font-weight:bold;">Satış ₺${Math.round(portfoyTurleri().reduce((s, tur) => { const net = ozet[tur].net; return s + (net > 0 ? net * turGuncelSatisFiyati(tur) : 0); }, 0)).toLocaleString('tr-TR')}</div>
                             </div>
                         </div>
                     </div>
@@ -2816,14 +2965,7 @@
             const item = yatirimlarListesi[index];
             if (!item) return;
 
-            let isim = "";
-            let guncelAlisFiyati = 0;
-            if (item.type === "gram24") { isim = "Gram Altın 24A"; guncelAlisFiyati = canliFiyatlar.gram24a; }
-            else if (item.type === "gram24_1g") { isim = "24 Ayar 1 Gram Altın"; guncelAlisFiyati = canliFiyatlar.gram24_1g_a; }
-            else if (item.type === "gram22") { isim = "22 Ayar Bilezik"; guncelAlisFiyati = canliFiyatlar.gram22a; }
-            else if (item.type === "ceyrek") { isim = "Çeyrek Altın"; guncelAlisFiyati = canliFiyatlar.ceyreka; }
-            else if (item.type === "yarim")  { isim = "Yarım Altın"; guncelAlisFiyati = canliFiyatlar.yarima; }
-            else if (item.type === "ata")    { isim = "Ata Lira"; guncelAlisFiyati = canliFiyatlar.ataa; }
+            const guncelAlisFiyati = turGuncelAlisFiyati(item.type);
 
             const islem = item.islem || "alis";
             const birimFiyat = kayitBirimFiyati(item);
@@ -2846,11 +2988,11 @@
                         </div>
                         <div class="detay-kart">
                             <div class="detay-kart-label">ALINMA BİRİM FİYATI</div>
-                            <div class="detay-kart-deger">₺${birimFiyat.toLocaleString('tr-TR')}</div>
+                            <div class="detay-kart-deger">${fiyatMetni(birimFiyat)}</div>
                         </div>
                         <div class="detay-kart">
                             <div class="detay-kart-label">GÜNCEL BİRİM FİYATI</div>
-                            <div class="detay-kart-deger">₺${guncelAlisFiyati.toLocaleString('tr-TR')}</div>
+                            <div class="detay-kart-deger">${fiyatMetni(guncelAlisFiyati)}</div>
                         </div>
                         <div class="detay-kart">
                             <div class="detay-kart-label">TOPLAM MALİYET</div>
@@ -2883,7 +3025,7 @@
                         </div>
                         <div class="detay-kart">
                             <div class="detay-kart-label">SATIŞ BİRİM FİYATI</div>
-                            <div class="detay-kart-deger">₺${birimFiyat.toLocaleString('tr-TR')}</div>
+                            <div class="detay-kart-deger">${fiyatMetni(birimFiyat)}</div>
                         </div>
                         <div class="detay-kart">
                             <div class="detay-kart-label" style="color:var(--accent-color);">TOPLAM GELİR</div>
@@ -2897,7 +3039,7 @@
                 `;
             }
 
-            const isimTR = TUR_BILGI[item.type]?.isim || isim;
+            const isimTR = turBilgi(item.type).isim;
             document.getElementById("detayBaslik").innerText = (islem === "alis" ? "Alış" : "Satış") + " — " + isimTR;
             document.getElementById("detayIcerik").innerHTML = detayIcerik;
             document.getElementById("detayModal").style.display = "block";
@@ -2909,7 +3051,7 @@
             const islem = document.getElementById("mIslem").value;
             const amount = parseFloat(document.getElementById("mAmount").value);
             const cost = parseFloat(document.getElementById("mCost").value);
-            const unitPrice = parseFloat(document.getElementById("mUnitPrice").value) || (amount > 0 ? Math.round(cost / amount) : 0);
+            const unitPrice = parseFloat(document.getElementById("mUnitPrice").value) || (amount > 0 ? fiyatYuvarla(cost / amount) : 0);
             const note = document.getElementById("mNote").value || "Genel";
             const editIndex = parseInt(document.getElementById("editIndex").value);
             const dateInput = document.getElementById("mDate").value;
@@ -2946,16 +3088,13 @@
             if (!item) return;
             document.getElementById("modalTitle").innerText = "İşlemi Düzenle";
             document.getElementById("editIndex").value = index;
+            dovizSecenekleriniDoldur(item.type);
             document.getElementById("mIslem").value = item.islem || "alis";
             document.getElementById("mType").value = item.type;
             document.getElementById("mAmount").value = item.amount;
             document.getElementById("mCost").value = item.cost;
             // Birim fiyati kayittan al
-            if (item.unitPrice && item.unitPrice > 0) {
-                document.getElementById("mUnitPrice").value = item.unitPrice;
-            } else if (item.amount > 0) {
-                document.getElementById("mUnitPrice").value = Math.round(item.cost / item.amount);
-            }
+            document.getElementById("mUnitPrice").value = kayitBirimFiyati(item) || '';
             document.getElementById("mNote").value = item.note;
             // Tarihi kayittan al
             if (item.date) {
@@ -2981,8 +3120,9 @@
         function hizliSat(index) {
             const item = yatirimlarListesi[index];
             if (!item) return;
-            document.getElementById("modalTitle").innerText = "Altın Sat";
+            document.getElementById("modalTitle").innerText = turBilgi(item.type).isim + " Sat";
             document.getElementById("editIndex").value = -1;
+            dovizSecenekleriniDoldur(item.type);
             document.getElementById("mIslem").value = "satis";
             document.getElementById("mType").value = item.type;
             document.getElementById("mNote").value = item.note;
@@ -2993,6 +3133,7 @@
         }
 
         function modalAc() {
+            dovizSecenekleriniDoldur();
             document.getElementById("addModal").style.display = "block";
             islemDegisti();
             const bugun = new Date();
@@ -3031,7 +3172,8 @@
             gram22: { isim: '22A Bilezik',    alis: 'gram22a', satis: 'gram22s' },
             ceyrek: { isim: 'Çeyrek Altın',   alis: 'ceyreka', satis: 'ceyreks' },
             yarim:  { isim: 'Yarım Altın',    alis: 'yarima',  satis: 'yarims' },
-            ata:    { isim: 'Tam Altın',      alis: 'ataa',    satis: 'atas' }
+            ata:    { isim: 'Tam Altın',      alis: 'ataa',    satis: 'atas' },
+            gumus:  { isim: 'Gümüş',          alis: 'gumusa',  satis: 'gumuss' }
         };
 
         // ===== GEÇMİŞ KAYITLARI: fiyat ve varlık için ortak altyapı =====
@@ -3115,6 +3257,7 @@
                 return { liste: gecmisBirlestir(bulut), bulut: true };
             } catch (e) {
                 console.warn('Geçmiş buluttan alınamadı (' + tip + '):', e);
+                window.sonBulutHatasi = { zaman: Date.now(), mesaj: 'Geçmiş taşıma/okuma: ' + ((e && (e.code || e.message)) || e) };
                 return { liste: yerel, bulut: false };
             }
         }
@@ -3137,6 +3280,68 @@
                 })().finally(() => { gecmisTamYukleniyor[tip] = null; });
             }
             return gecmisTamYukleniyor[tip];
+        }
+
+        // ===== FİYAT KAYDEDİCİ WORKER BAĞLANTISI =====
+        // Worker her çalışmada ayarlar/kaydedici dokümanına nabız yazar. Uygulama bunu dinler:
+        // yeni sunucu kaydı varsa bugünün kayıtlarını çeker, gümüş fiyatını buradan alır.
+        let kaydediciDinleyici = null;
+        function kaydediciDinle() {
+            if (kaydediciDinleyici || !window.firestoreDocDinle) return;
+            kaydediciDinleyici = window.firestoreDocDinle('ayarlar', 'kaydedici', veri => {
+                kaydediciNabzi = veri;
+                if (veri && kaydediciAktifMi() && veri.fiyat && veri.fiyat.gumuss > 0 &&
+                    (veri.fiyat.gumuss !== canliFiyatlar.gumuss || veri.fiyat.gumusa !== canliFiyatlar.gumusa)) {
+                    canliFiyatlar.gumuss = veri.fiyat.gumuss;
+                    canliFiyatlar.gumusa = veri.fiyat.gumusa || 0;
+                    fiyatlariEkranaYaz();
+                    listeyiEkranaBas();
+                }
+                if (veri && veri.sonKayit && fiyatGecmisiYuklendi && !fiyatGecmisi.some(k => k.zaman === veri.sonKayit)) {
+                    bugununKayitlariniTazele();
+                }
+                bulutDurumunuGoster();
+            });
+        }
+
+        async function bugununKayitlariniTazele() {
+            if (!window.gunlukYukle) return;
+            const yeni = await window.gunlukYukle('fiyatGunluk', new Date().toISOString().slice(0, 10));
+            if (!yeni || !yeni.length) return;
+            fiyatGecmisi = fiyatGecmisiTekillestir(gecmisBirlestir(fiyatGecmisi, yeni));
+            gecmisYerelKaydet('kasam_fiyat_gecmisi', fiyatGecmisi);
+            degisimYuzdeleriniGuncelle();
+            if (document.getElementById('pageButce').classList.contains('active-page')) {
+                fiyatGrafikCiz();
+                fiyatGecmisListesiniEkranaBas();
+            }
+        }
+
+        function gecenSureMetni(zaman) {
+            const dk = Math.round((Date.now() - new Date(zaman).getTime()) / 60000);
+            if (dk < 1) return 'az önce';
+            if (dk < 60) return dk + ' dk önce';
+            if (dk < 1440) return Math.round(dk / 60) + ' sa önce';
+            return Math.round(dk / 1440) + ' gün önce';
+        }
+
+        // Yan menünün altında bulut ve fiyat kaydedici durumu (telefonda konsol olmadığı için)
+        function bulutDurumunuGoster() {
+            const el = document.getElementById('bulutDurumu');
+            if (!el) return;
+            const n = kaydediciNabzi;
+            let satirlar = [];
+            if (kaydediciAktifMi()) {
+                satirlar.push(`🟢 Fiyat kaydedici çalışıyor (${gecenSureMetni(n.sonCalisma)})`);
+            } else if (n && n.sonCalisma) {
+                satirlar.push(`🟠 Fiyat kaydedici ${gecenSureMetni(n.sonCalisma)} çalıştı; kayıtları bu cihaz yapıyor`);
+            } else {
+                satirlar.push('⚪ Fiyat kaydedici kurulmamış; kayıtlar uygulama açıkken yapılıyor');
+            }
+            if (n && n.sonHata) satirlar.push('⚠️ Kaydedici: ' + n.sonHata);
+            const h = window.sonBulutHatasi;
+            if (h && Date.now() - h.zaman < 60 * 60000) satirlar.push(`⚠️ Bulut hatası (${gecenSureMetni(h.zaman)}): ${h.mesaj}`);
+            el.innerHTML = satirlar.map(esc).join('<br>');
         }
 
         // Fiyat geçmişini yükle
@@ -3194,10 +3399,11 @@
         // Fiyat değişikliği kontrolü: son kayıtla canlı fiyatı karşılaştırır,
         // herhangi bir alanda değişiklik varsa yeni kayıt atar. Değişiklik yoksa kayıt yapmaz.
         // canliFiyatlariYukle() her çalıştığında (20 sn'de bir) tetiklenir, yani sürekli kontrol edilir.
-        const FIYAT_ANAHTARLARI = ['gram24s','gram24a','gram24_1g_s','gram24_1g_a','gram22s','gram22a','ceyreks','ceyreka','yarims','yarima','atas','ataa'];
+        const FIYAT_ANAHTARLARI = ['gram24s','gram24a','gram24_1g_s','gram24_1g_a','gram22s','gram22a','ceyreks','ceyreka','yarims','yarima','atas','ataa','gumuss','gumusa'];
         function fiyatDegisimKontrolEt() {
             if (!fiyatGecmisiYuklendi) return; // gecmis yuklenmeden yazma
             if (!canliFiyatlar || !canliFiyatlar.gram24s) return; // henuz gecerli fiyat yoksa bekle
+            if (kaydediciAktifMi()) return; // fiyat kaydedici Worker çalışıyorsa kaydı o yapar
 
             const sonKayit = fiyatGecmisi.length > 0 ? fiyatGecmisi[fiyatGecmisi.length - 1] : null;
             const degisikliVar = !sonKayit || FIYAT_ANAHTARLARI.some(k => (sonKayit[k] || 0) !== (canliFiyatlar[k] || 0));
@@ -3682,18 +3888,19 @@
             const satirlar = Object.entries(GRAFIK_TUR_BILGI).map(([key, tur]) => {
                 const alis = kayit[tur.alis] || 0;
                 const satis = kayit[tur.satis] || 0;
+                if (!alis && !satis && key === 'gumus') return ''; // gümüş eklenmeden önceki kayıtlar
                 return `<div style="display:flex; justify-content:space-between; gap:10px;">
                     <span style="color:var(--text-muted);">${tur.isim}</span>
-                    <span><span style="color:var(--green)">A: ₺${alis.toLocaleString('tr-TR')}</span> &nbsp; <span style="color:var(--red)">S: ₺${satis.toLocaleString('tr-TR')}</span></span>
+                    <span><span style="color:var(--green)">A: ${fiyatMetni(alis)}</span> &nbsp; <span style="color:var(--red)">S: ${fiyatMetni(satis)}</span></span>
                 </div>`;
             }).join('');
             return `
                 <div class="list-item" style="flex-direction:column; align-items:stretch; gap:8px;">
                     <div class="item-left" style="width:100%;">
-                        <div class="item-icon">${kayit.manuel ? '✋' : '⏱️'}</div>
+                        <div class="item-icon">${kayit.manuel ? '✋' : kayit.kaynak === 'sunucu' ? '☁️' : '⏱️'}</div>
                         <div style="flex:1;">
                             <div class="item-details-title">${saatMetni(kayit.zaman)}</div>
-                            <div class="item-details-sub">${kayit.manuel ? 'Manuel kayıt' : 'Otomatik kayıt'}</div>
+                            <div class="item-details-sub">${kayitTuruMetni(kayit)} kayıt</div>
                         </div>
                         <button class="btn-action" onclick="fiyatGecmisiSil('${kayit.zaman}')" style="color: var(--red);" title="Sil">🗑️</button>
                     </div>
@@ -3707,6 +3914,111 @@
             gecmisListesiniCiz('fiyat');
         }
 
+        function kayitTuruMetni(kayit) {
+            return kayit.manuel ? 'Manuel' : kayit.kaynak === 'sunucu' ? 'Sunucu' : 'Otomatik';
+        }
+
+        // ===== KAYIT GEÇMİŞİNİ EXCEL'E AKTARMA =====
+        // Excel kütüphanesi (SheetJS) yalnızca bu düğmeye basılınca yüklenir. Yüklenemezse
+        // (ör. internet yok) aynı veri Türkçe Excel'in açtığı noktalı virgüllü CSV olarak verilir.
+        const SHEETJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+
+        function scriptYukle(url) {
+            if (window.XLSX) return Promise.resolve();
+            return new Promise((tamam, hata) => {
+                const sc = document.createElement('script');
+                sc.src = url;
+                sc.onload = () => window.XLSX ? tamam() : hata(new Error('Excel kütüphanesi yüklenemedi'));
+                sc.onerror = () => { sc.remove(); hata(new Error('Excel kütüphanesi yüklenemedi')); };
+                document.head.appendChild(sc);
+            });
+        }
+
+        // Cihaz saatindeki tarih-saat → Excel tarih sayısı (saat dilimi kayması olmadan)
+        function excelTarihi(zaman) {
+            const t = new Date(zaman);
+            return Date.UTC(t.getFullYear(), t.getMonth(), t.getDate(), t.getHours(), t.getMinutes(), t.getSeconds()) / 86400000 + 25569;
+        }
+        function tarihSaatMetni(zaman) {
+            const t = new Date(zaman);
+            return t.getDate().toString().padStart(2, '0') + '.' + (t.getMonth() + 1).toString().padStart(2, '0') + '.' + t.getFullYear() + ' ' + saatMetni(zaman);
+        }
+        function dosyaAdiTemizle(metin) {
+            const harita = { 'ç': 'c', 'ğ': 'g', 'ı': 'i', 'ö': 'o', 'ş': 's', 'ü': 'u', 'Ç': 'C', 'Ğ': 'G', 'İ': 'I', 'Ö': 'O', 'Ş': 'S', 'Ü': 'U' };
+            return String(metin).replace(/[çğıöşüÇĞİÖŞÜ]/g, h => harita[h]).replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+        }
+
+        function dosyaVer(blob, ad) {
+            // Uygulama içi (Capacitor) görünümde indirme çalışmayabilir; orada paylaşım menüsü açılır
+            try {
+                const dosya = new File([blob], ad, { type: blob.type });
+                if (window.Capacitor && navigator.canShare && navigator.canShare({ files: [dosya] })) {
+                    navigator.share({ files: [dosya], title: ad }).catch(() => {});
+                    return;
+                }
+            } catch (e) {}
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = ad;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+        }
+
+        async function gecmisExcelIndir(tip, btn) {
+            const eskiMetin = btn ? btn.innerText : '';
+            if (btn) { btn.disabled = true; btn.innerText = '⏳'; }
+            try {
+                await gecmisTamaminiYukle(tip);
+                const kayitlar = gecmisKaynagi(tip).slice().sort((a, b) => new Date(a.zaman) - new Date(b.zaman));
+                if (!kayitlar.length) { alert('Aktarılacak kayıt yok.'); return; }
+
+                let basliklar, satirlar, sayfaAdi, dosyaKoku;
+                if (tip === 'fiyat') {
+                    const turler = Object.values(GRAFIK_TUR_BILGI);
+                    basliklar = ['Tarih', 'Kayıt'].concat(...turler.map(t => [t.isim + ' Alış', t.isim + ' Satış']));
+                    satirlar = kayitlar.map(k => [k.zaman, kayitTuruMetni(k)].concat(...turler.map(t => [k[t.alis] || null, k[t.satis] || null])));
+                    sayfaAdi = 'Fiyat Geçmişi';
+                    dosyaKoku = 'Kasam_Fiyat_Gecmisi';
+                } else {
+                    basliklar = ['Tarih', 'Kayıt', 'Varlık Değeri (TL)'];
+                    satirlar = kayitlar.map(k => [k.zaman, kayitTuruMetni(k), Math.round(k.deger || 0)]);
+                    sayfaAdi = 'Varlık Geçmişi';
+                    dosyaKoku = 'Kasam_Varlik_Gecmisi_' + dosyaAdiTemizle(aktifSahipBul().isim);
+                }
+                const bugun = yerelGunAnahtari(new Date());
+
+                try {
+                    await scriptYukle(SHEETJS_URL);
+                    const ws = XLSX.utils.aoa_to_sheet([basliklar].concat(satirlar.map(r => [excelTarihi(r[0])].concat(r.slice(1)))));
+                    for (let i = 1; i <= satirlar.length; i++) {
+                        const hucre = ws[XLSX.utils.encode_cell({ r: i, c: 0 })];
+                        if (hucre) { hucre.t = 'n'; hucre.z = 'dd.mm.yyyy hh:mm'; }
+                    }
+                    ws['!cols'] = basliklar.map((b, i) => ({ wch: i === 0 ? 17 : Math.max(10, b.length + 2) }));
+                    const wb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(wb, ws, sayfaAdi);
+                    const veri = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+                    dosyaVer(new Blob([veri], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${dosyaKoku}_${bugun}.xlsx`);
+                } catch (excelHata) {
+                    console.warn('Excel oluşturulamadı, CSV veriliyor:', excelHata);
+                    const hucre = v => {
+                        if (v === null || v === undefined) return '';
+                        if (typeof v === 'number') return String(v).replace('.', ',');
+                        const m = String(v);
+                        return /[;"\n]/.test(m) ? '"' + m.replace(/"/g, '""') + '"' : m;
+                    };
+                    const csv = '\ufeff' + [basliklar].concat(satirlar.map(r => [tarihSaatMetni(r[0])].concat(r.slice(1))))
+                        .map(r => r.map(hucre).join(';')).join('\r\n');
+                    dosyaVer(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `${dosyaKoku}_${bugun}.csv`);
+                }
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerText = eskiMetin; }
+            }
+        }
+
         // ===== V2.2: FİYAT ALARMI SİSTEMİ =====
         let alarmListesi = [];
 
@@ -3716,7 +4028,8 @@
             gram22s: '22A Bilezik — Satış', gram22a: '22A Bilezik — Alış',
             ceyreks: 'Çeyrek — Satış', ceyreka: 'Çeyrek — Alış',
             yarims:  'Yarım — Satış',  yarima:  'Yarım — Alış',
-            atas:    'Tam Altın — Satış', ataa:  'Tam Altın — Alış'
+            atas:    'Tam Altın — Satış', ataa:  'Tam Altın — Alış',
+            gumuss:  'Gümüş — Satış',     gumusa: 'Gümüş — Alış'
         };
 
         function alarmVerisiniYukle() {
@@ -3902,12 +4215,18 @@
         // ===== V2.1: PASTA GRAFİĞİ (HiDPI + tıklama popup) =====
         const PIE_RENKLER = {
             gram24: '#F5A623',
-            gram24_1g: '#E8920F',
+            gram24_1g: '#FFD166',
             gram22: '#E8920F',
             ceyrek: '#2ecc71',
             yarim:  '#3498db',
-            ata:    '#9b59b6'
+            ata:    '#9b59b6',
+            gumus:  '#aab4be'
         };
+        function pastaRengi(t) {
+            if (PIE_RENKLER[t]) return PIE_RENKLER[t];
+            if (dovizTuruMu(t)) return dovizGorunumAl(dovizKodu(t)).renk;
+            return '#aaa';
+        }
 
         let _pastaParcalar = [];
         let _pastaToplam = 0;
@@ -3921,7 +4240,7 @@
             const parcalar = [];
             let toplam = 0;
 
-            Object.keys(TUR_BILGI).forEach(t => {
+            portfoyTurleri().forEach(t => {
                 const net = ozet[t].net;
                 if (net <= 0) return;
                 const deger = net * turGuncelAlisFiyati(t);
@@ -3958,7 +4277,7 @@
                 ctx.moveTo(cx, cy);
                 ctx.arc(cx, cy, r, aci, aci + dilim);
                 ctx.closePath();
-                ctx.fillStyle = PIE_RENKLER[p.t] || '#aaa';
+                ctx.fillStyle = pastaRengi(p.t);
                 ctx.fill();
                 ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--card-bg').trim() || '#141414';
                 ctx.lineWidth = 2;
@@ -3987,8 +4306,8 @@
             legend.innerHTML = parcalar.map((p, i) => {
                 const yuzde = ((p.deger / toplam) * 100).toFixed(1);
                 return `<div class="pie-legend-item" onclick="pastaDilimPopupAc('${p.t}')">
-                    <div class="pie-dot" style="background:${PIE_RENKLER[p.t]}"></div>
-                    <span style="color:var(--text-muted);font-size:11px;">${TUR_BILGI[p.t].isim}</span>
+                    <div class="pie-dot" style="background:${pastaRengi(p.t)}"></div>
+                    <span style="color:var(--text-muted);font-size:11px;">${esc(turBilgi(p.t).isim)}</span>
                     <span style="margin-left:auto;font-weight:bold;font-size:12px;">%${yuzde}</span>
                 </div>`;
             }).join('');
@@ -4038,17 +4357,17 @@
 
             document.getElementById('pastaPopupIcerik').innerHTML = `
                 <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px;">
-                    <div style="width:14px;height:14px;border-radius:50%;background:${PIE_RENKLER[t]};flex-shrink:0;"></div>
-                    <span style="font-size:15px;font-weight:bold;">${TUR_BILGI[t].isim}</span>
+                    <div style="width:14px;height:14px;border-radius:50%;background:${pastaRengi(t)};flex-shrink:0;"></div>
+                    <span style="font-size:15px;font-weight:bold;">${esc(turBilgi(t).isim)}</span>
                 </div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
                     <div class="detay-kart-sm">
                         <div style="font-size:10px;color:var(--text-muted);margin-bottom:3px;">MİKTAR</div>
-                        <div style="font-size:14px;font-weight:bold;">${miktarStr} ${TUR_BILGI[t].birim}</div>
+                        <div style="font-size:14px;font-weight:bold;">${miktarStr} ${turBilgi(t).birim}</div>
                     </div>
                     <div class="detay-kart-sm">
                         <div style="font-size:10px;color:var(--text-muted);margin-bottom:3px;">PORTFÖY PAYI</div>
-                        <div style="font-size:14px;font-weight:bold;color:${PIE_RENKLER[t]};">%${yuzde}</div>
+                        <div style="font-size:14px;font-weight:bold;color:${pastaRengi(t)};">%${yuzde}</div>
                     </div>
                     <div class="detay-kart-sm">
                         <div style="font-size:10px;color:var(--text-muted);margin-bottom:3px;">GÜNCEL DEĞER</div>
@@ -4114,7 +4433,7 @@
             const ozet = netPozisyonlariHesapla();
             if (tur === 'tlDeger') {
                 let top = 0;
-                Object.keys(TUR_BILGI).forEach(t => { if (ozet[t].net > 0) top += ozet[t].net * turGuncelAlisFiyati(t); });
+                portfoyTurleri().forEach(t => { if (ozet[t].net > 0) top += ozet[t].net * turGuncelAlisFiyati(t); });
                 return top;
             }
             return ozet[tur] ? Math.max(0, ozet[tur].net) : 0;
@@ -4122,7 +4441,7 @@
 
         function hedefBirimAdi(tur) {
             if (tur === 'tlDeger') return '₺';
-            return TUR_BILGI[tur] ? TUR_BILGI[tur].birim : '';
+            return turBilgi(tur).birim;
         }
 
         function hedefDegerFormat(tur, val) {
@@ -4207,7 +4526,7 @@
         function anlikVarlikHesapla() {
             const ozet = netPozisyonlariHesapla();
             let toplam = 0;
-            Object.keys(TUR_BILGI).forEach(t => {
+            portfoyTurleri().forEach(t => {
                 const net = ozet[t].net;
                 if (net > 0) toplam += net * turGuncelAlisFiyati(t);
             });
@@ -4456,7 +4775,7 @@
                         <div class="item-icon">${kayit.manuel ? '✋' : '⏱️'}</div>
                         <div>
                             <div class="item-details-title">${saatMetni(kayit.zaman)}</div>
-                            <div class="item-details-sub">${kayit.manuel ? 'Manuel kayıt' : 'Otomatik kayıt'}</div>
+                            <div class="item-details-sub">${kayitTuruMetni(kayit)} kayıt</div>
                         </div>
                     </div>
                     <div class="item-right" style="gap: 10px;">
@@ -4490,7 +4809,8 @@
             gram22: { isim: '22 Ayar Bilezik',    sKey: 'gram22s', aKey: 'gram22a' },
             ceyrek: { isim: 'Çeyrek Altın',        sKey: 'ceyreks', aKey: 'ceyreka' },
             yarim:  { isim: 'Yarım Altın',          sKey: 'yarims',  aKey: 'yarima'  },
-            ata:    { isim: 'Tam Altın',            sKey: 'atas',    aKey: 'ataa'    }
+            ata:    { isim: 'Tam Altın',            sKey: 'atas',    aKey: 'ataa'    },
+            gumus:  { isim: 'Gümüş (Gram)',         sKey: 'gumuss',  aKey: 'gumusa'  }
         };
 
         const DETAY_DAKIKA = {
@@ -4742,7 +5062,7 @@
             const sKey = TUR_DETAY[tur].sKey;
             const aKey = TUR_DETAY[tur].aKey;
             const guncelAlisFiyat = canliFiyatlar[aKey] || canliFiyatlar[sKey] || 0;
-            const kalemBirimi = (tur === 'gram24' || tur === 'gram24_1g' || tur === 'gram22') ? 'gr' : 'adet';
+            const kalemBirimi = kisaBirim(tur);
 
             const kartHtml = (y, isAlim) => {
                 const birimFiyat = kayitBirimFiyati(y);
@@ -5001,15 +5321,10 @@
         let hesapYon = 'varlikTl';     // 'varlikTl' | 'tlVarlik'
         let hesapIslem = 'bozdurma';   // 'bozdurma' (Alış fiyatı) | 'satinalma' (Satış fiyatı)
 
-        const HESAP_EK_ALTIN = {
-            gram24_1g: { isim: "24 Ayar 1 Gram", birim: "Gram", fiyatAlis: "gram24_1g_a", fiyatSatis: "gram24_1g_s" }
-        };
-
+        // Altın ve gümüş türleri TUR_BILGI'den gelir (24 Ayar 1 Gram eskiden iki kez listeleniyor,
+        // biri "Fiyat bulunamadı" diyordu)
         function hesapVarlikSecenekleriAl() {
-            const altin = [
-                ...Object.keys(TUR_BILGI).map(k => ({ kod: k, ad: TUR_BILGI[k].isim })),
-                ...Object.keys(HESAP_EK_ALTIN).map(k => ({ kod: k, ad: HESAP_EK_ALTIN[k].isim }))
-            ];
+            const altin = Object.keys(TUR_BILGI).map(k => ({ kod: k, ad: TUR_BILGI[k].isim }));
             let dovizler;
             if (dovizListesi && dovizListesi.length > 0) {
                 dovizler = dovizListesi.map(d => ({ kod: d.kod, ad: dovizGorunumAl(d.kod).ad }));
@@ -5021,12 +5336,7 @@
 
         function hesapVarlikFiyati(varlikKod, tip) {
             if (TUR_BILGI[varlikKod]) {
-                const anahtar = varlikKod + (tip === 'alis' ? 'a' : 's');
-                return canliFiyatlar[anahtar] || 0;
-            }
-            if (HESAP_EK_ALTIN[varlikKod]) {
-                const anahtar = tip === 'alis' ? HESAP_EK_ALTIN[varlikKod].fiyatAlis : HESAP_EK_ALTIN[varlikKod].fiyatSatis;
-                return canliFiyatlar[anahtar] || 0;
+                return tip === 'alis' ? turGuncelAlisFiyati(varlikKod) : turGuncelSatisFiyati(varlikKod);
             }
             const d = dovizListesi.find(x => x.kod === varlikKod);
             if (!d) return 0;
@@ -5035,8 +5345,7 @@
 
         function hesapVarlikBirim(kod) {
             if (TUR_BILGI[kod]) return TUR_BILGI[kod].birim;
-            if (HESAP_EK_ALTIN[kod]) return HESAP_EK_ALTIN[kod].birim;
-            return 'Adet';
+            return kod;
         }
 
         function hesapEkraniGuncelle() {
