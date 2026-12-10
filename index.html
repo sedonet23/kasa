@@ -3223,15 +3223,18 @@
             }
         }
 
-        // İki cihaz aynı anda açıkken aynı fiyat değişimini ikisi de kaydedebilir;
-        // 10 dakika içindeki birebir aynı otomatik kayıtlardan biri gösterilir.
+        // İki kaydın tüm fiyatları aynı mı (altın türleri + gümüş)
+        function fiyatlarAyniMi(a, b) {
+            return !!a && !!b && FIYAT_ANAHTARLARI.every(k => (Number(a[k]) || 0) === (Number(b[k]) || 0));
+        }
+
+        // Yalnızca fiyatın değiştiği anlar kayıt sayılır: bir öncekiyle birebir aynı fiyatı
+        // taşıyan kayıt (ör. iki cihazın aynı anda kaydettiği ya da eski sürümlerden kalan
+        // tekrarlar) listede, grafikte ve Excel'de gösterilmez; fiyatın ilk görüldüğü kayıt kalır.
         function fiyatGecmisiTekillestir(liste) {
             const sonuc = [];
             liste.forEach(k => {
-                const onceki = sonuc[sonuc.length - 1];
-                if (onceki && !k.manuel && !onceki.manuel &&
-                    (new Date(k.zaman) - new Date(onceki.zaman)) < 10 * 60000 &&
-                    FIYAT_ANAHTARLARI.every(a => (k[a] || 0) === (onceki[a] || 0))) return;
+                if (fiyatlarAyniMi(k, sonuc[sonuc.length - 1])) return;
                 sonuc.push(k);
             });
             return sonuc;
@@ -3286,6 +3289,7 @@
         // Worker her çalışmada ayarlar/kaydedici dokümanına nabız yazar. Uygulama bunu dinler:
         // yeni sunucu kaydı varsa bugünün kayıtlarını çeker, gümüş fiyatını buradan alır.
         let kaydediciDinleyici = null;
+        let sonTazelenenKayit = null;
         function kaydediciDinle() {
             if (kaydediciDinleyici || !window.firestoreDocDinle) return;
             kaydediciDinleyici = window.firestoreDocDinle('ayarlar', 'kaydedici', veri => {
@@ -3297,7 +3301,9 @@
                     fiyatlariEkranaYaz();
                     listeyiEkranaBas();
                 }
-                if (veri && veri.sonKayit && fiyatGecmisiYuklendi && !fiyatGecmisi.some(k => k.zaman === veri.sonKayit)) {
+                if (veri && veri.sonKayit && fiyatGecmisiYuklendi && veri.sonKayit !== sonTazelenenKayit &&
+                    !fiyatGecmisi.some(k => k.zaman === veri.sonKayit)) {
+                    sonTazelenenKayit = veri.sonKayit; // aynı kayıt için tekrar tekrar çekme
                     bugununKayitlariniTazele();
                 }
                 bulutDurumunuGoster();
@@ -3362,6 +3368,19 @@
                 ...canliFiyatlar
             };
 
+            // Fiyat son kayıtla aynıysa yeni kayıt yapılmaz (elle kaydetmede de)
+            if (fiyatlarAyniMi(kayit, fiyatGecmisi[fiyatGecmisi.length - 1])) {
+                if (manuel) {
+                    const btn = document.querySelector('#pageButce .btn-active');
+                    if (btn) {
+                        const eski = btn.innerText;
+                        btn.innerText = "= Fiyat değişmedi";
+                        setTimeout(() => { btn.innerText = eski; }, 1500);
+                    }
+                }
+                return;
+            }
+
             fiyatGecmisi.push(kayit);
 
             gecmisYerelKaydet("kasam_fiyat_gecmisi", fiyatGecmisi);
@@ -3406,9 +3425,7 @@
             if (kaydediciAktifMi()) return; // fiyat kaydedici Worker çalışıyorsa kaydı o yapar
 
             const sonKayit = fiyatGecmisi.length > 0 ? fiyatGecmisi[fiyatGecmisi.length - 1] : null;
-            const degisikliVar = !sonKayit || FIYAT_ANAHTARLARI.some(k => (sonKayit[k] || 0) !== (canliFiyatlar[k] || 0));
-
-            if (degisikliVar) {
+            if (!fiyatlarAyniMi(sonKayit, canliFiyatlar)) {
                 fiyatGecmisineKaydet(false);
             }
         }

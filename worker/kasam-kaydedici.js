@@ -2,7 +2,8 @@
 //
 // Ne yapar: Her çalıştığında altın fiyatlarını (kasam-altin-api, kaynağı ekeo) ve gram gümüş
 // fiyatını (altin.doviz.com, önce Harem kuyumcu fiyatı) alır.
-//   • Fiyat bir önceki kayıttan farklıysa Firestore'da fiyatGunluk/<gün> dokümanına ekler.
+//   • Fiyat en son kayıttan farklıysa Firestore'da fiyatGunluk/<gün> dokümanına ekler;
+//     aynıysa kayıt yapmaz (yalnızca değişiklikler kaydedilir).
 //     Böylece uygulama kapalıyken de fiyat geçmişi kesintisiz oluşur.
 //   • Her çalışmada ayarlar/kaydedici dokümanına "nabız" yazar (son çalışma + güncel fiyat).
 //     Uygulama bunu görünce kendi otomatik kaydını bırakır ve gümüş fiyatını buradan alır.
@@ -115,14 +116,37 @@ function coz(v) {
     return undefined;
 }
 
-async function sonKayitGetir(koleksiyon, gun) {
-    const r = await fetch(`${FIRESTORE}/${koleksiyon}/${gun}?key=${API_ANAHTARI}`, { signal: AbortSignal.timeout(15000) });
-    if (r.status === 404) return null;
-    if (!r.ok) throw new Error('Firestore okuma: HTTP ' + r.status);
-    const d = await r.json();
-    const kayitlar = (d.fields && d.fields.kayitlar) ? coz(d.fields.kayitlar) : [];
+function enSonKayit(fields) {
+    const kayitlar = (fields && fields.kayitlar) ? coz(fields.kayitlar) : [];
     if (!kayitlar.length) return null;
     return kayitlar.reduce((a, b) => (String(a.zaman) > String(b.zaman) ? a : b));
+}
+
+// Karşılaştırma, hangi günde olursa olsun en son kayıtla yapılır. Eskiden yalnızca bugünün
+// dokümanına bakılıyordu; her gece yeni gün başlayınca (03:00) fiyat aynı olsa da kayıt atılıyordu.
+async function sonKayitGetir(koleksiyon, gun) {
+    try {
+        const r = await fetch(`${FIRESTORE}:runQuery?key=${API_ANAHTARI}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ structuredQuery: {
+                from: [{ collectionId: koleksiyon }],
+                orderBy: [{ field: { fieldPath: '__name__' }, direction: 'DESCENDING' }],
+                limit: 1
+            } }),
+            signal: AbortSignal.timeout(15000)
+        });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const sonuc = await r.json();
+        const satir = (Array.isArray(sonuc) ? sonuc : []).find(x => x && x.document);
+        return satir ? enSonKayit(satir.document.fields) : null;
+    } catch (e) {
+        // Sorgu çalışmazsa bugünün dokümanına bak
+        const r = await fetch(`${FIRESTORE}/${koleksiyon}/${gun}?key=${API_ANAHTARI}`, { signal: AbortSignal.timeout(15000) });
+        if (r.status === 404) return null;
+        if (!r.ok) throw new Error('Firestore okuma: HTTP ' + r.status);
+        return enSonKayit((await r.json()).fields);
+    }
 }
 
 async function yaz(writes) {
