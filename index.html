@@ -1596,6 +1596,9 @@
         <div class="pg-onizleme"><canvas id="pgTuval" width="1080" height="1920"></canvas></div>
         <div class="pg-etiket">Tema</div>
         <div class="pg-chips" id="pgTemalar"></div>
+        <div class="pg-etiket">Değişim</div>
+        <div class="pg-chips" id="pgDonemler"></div>
+        <input type="date" id="pgTarih" onchange="pgTarihDegisti(this.value)" style="display:none; margin-top:8px;">
         <div id="pgFiyatSecenekleri">
             <div class="pg-etiket">Gösterilecekler <span id="pgSayac"></span></div>
             <div class="pg-chips" id="pgAltinlar"></div>
@@ -2140,31 +2143,26 @@
 
         // degisimFiltreSec kaldirildi — ana liste her zaman gunluk degisim gosterir
 
-        function gecmisteKiyasFiyatBul(turKey, dakikaGeri) {
-            // Yalnızca istenen fiyat alanını gerçekten içeren geçmiş kaydı kullan.
-            // Böylece sonradan eklenen 24 Ayar 1 Gram alanı, eski kayıtlardaki
-            // eksik alanlar yüzünden gereksiz yere "—" göstermez.
+        // Bir andaki fiyat. Kayıtlar yalnızca fiyat değişince tutulduğundan o andaki fiyat,
+        // o andan önceki son kayıttır (eskiden "zamana en yakın kayıt" alınıyordu; en yakın kayıt
+        // sonraki bir değişim olunca yüzde yanlış, çoğu zaman sıfır çıkıyordu). O andan önce kayıt
+        // yoksa geçmiş oraya yetmiyor demektir: null.
+        // Yalnızca istenen alanı içeren kayıtlar sayılır (sonradan eklenen 24A Gr, gümüş gibi).
+        function fiyatAnindakiDeger(turKey, an) {
             if (!fiyatGecmisi || fiyatGecmisi.length === 0) return null;
-            const hedef = new Date(Date.now() - dakikaGeri * 60 * 1000);
-
-            let en_yakin = null;
-            let en_fark = Infinity;
-
+            const sinir = new Date(an).getTime();
+            let deger = null, enGec = -Infinity;
             for (const kayit of fiyatGecmisi) {
-                const deger = Number(kayit[turKey] || 0);
-                if (!(deger > 0)) continue;
-
-                const t = new Date(kayit.zaman);
-                if (isNaN(t.getTime())) continue;
-
-                const fark = Math.abs(t - hedef);
-                if (fark < en_fark) {
-                    en_fark = fark;
-                    en_yakin = kayit;
-                }
+                const v = Number(kayit[turKey] || 0);
+                if (!(v > 0)) continue;
+                const t = new Date(kayit.zaman).getTime();
+                if (isNaN(t) || t > sinir || t < enGec) continue;
+                enGec = t; deger = v;
             }
-
-            return en_yakin ? (Number(en_yakin[turKey]) || null) : null;
+            return deger;
+        }
+        function gecmisteKiyasFiyatBul(turKey, dakikaGeri) {
+            return fiyatAnindakiDeger(turKey, Date.now() - dakikaGeri * 60 * 1000);
         }
 
         const DEGISIM_DAKIKA = {
@@ -2185,10 +2183,11 @@
             'ch-gumus':  'gumuss'
         };
 
-        function degisimYuzdesiHesapla(turKey) {
-            const dakika = DEGISIM_DAKIKA[aktifDegisimFiltre] || DEGISIM_DAKIKA.gunluk;
+        // an verilmezse son 24 saat (paylaşım görselinde seçilen tarih/dönem verilir)
+        function degisimYuzdesiHesapla(turKey, an) {
+            const kiyas = an || Date.now() - (DEGISIM_DAKIKA[aktifDegisimFiltre] || DEGISIM_DAKIKA.gunluk) * 60000;
             const guncelFiyat = canliFiyatlar[turKey];
-            let eskiFiyat = gecmisteKiyasFiyatBul(turKey, dakika);
+            let eskiFiyat = fiyatAnindakiDeger(turKey, kiyas);
 
             // 24 Ayar 1 Gram yeni eklendiği için eski fiyat geçmişinde bu alan
             // henüz bulunmayabilir. Bu durumda 24 Ayar Has'ın aynı dönem
@@ -2197,7 +2196,7 @@
             // oluşmaya başladığında otomatik olarak kendi verisini kullanır.
             if (!eskiFiyat && turKey === 'gram24_1g_s') {
                 const hasGuncel = canliFiyatlar.gram24s || 0;
-                const hasEski = gecmisteKiyasFiyatBul('gram24s', dakika);
+                const hasEski = fiyatAnindakiDeger('gram24s', kiyas);
                 if (hasGuncel > 0 && hasEski > 0) {
                     eskiFiyat = guncelFiyat * (hasEski / hasGuncel);
                 }
@@ -2998,14 +2997,16 @@
             }
             return once || ilkBugun;
         }
-        function bugunkuVarlikDegisimi(ozet) {
+        // Elde tutulan miktarlarla fiyat hareketinin değere etkisi; bazFiyati(anahtar) karşılaştırılan anın fiyatını verir
+        // (toplam varlık kartında gün başı, paylaşım görselinde seçilen dönem)
+        function varlikDegisimiHesapla(ozet, bazFiyati) {
             let degisim = 0, onceki = 0, veriVar = false;
             portfoyTurleri().forEach(t => {
                 const net = ozet[t].net;
                 if (net <= 0) return;
                 const simdi = turGuncelAlisFiyati(t);
                 if (!(simdi > 0)) return;
-                const bas = TUR_ALIS_FIYAT_KEY[t] ? gunBasiFiyati(TUR_ALIS_FIYAT_KEY[t]) : null; // dövizin geçmişi yok
+                const bas = TUR_ALIS_FIYAT_KEY[t] ? bazFiyati(TUR_ALIS_FIYAT_KEY[t]) : null; // dövizin geçmişi yok
                 if (bas > 0) { veriVar = true; degisim += net * (simdi - bas); onceki += net * bas; }
                 else onceki += net * simdi;
             });
@@ -3014,7 +3015,7 @@
         function varlikGunDegisiminiYaz(ozet) {
             const el = document.getElementById('varlikGunDegisim');
             if (!el) return;
-            const gun = bugunkuVarlikDegisimi(ozet || netPozisyonlariHesapla());
+            const gun = varlikDegisimiHesapla(ozet || netPozisyonlariHesapla(), gunBasiFiyati);
             if (!gun) { el.innerText = ''; el.className = 'varlik-kart-gun'; return; }
             const { degisim, yuzde } = gun;
             if (Math.abs(degisim) < 1) { el.innerText = 'Bugün değişim yok'; el.className = 'varlik-kart-gun sabit'; return; }
@@ -5738,11 +5739,13 @@
         // Verilen TL ile bir türden kaç tane alınır ve ne artar
         function naKalemHesapla(t, tl) {
             const birimFiyat = turGuncelSatisFiyati(t);
-            if (!(birimFiyat > 0)) return { t, birimFiyat: 0, miktar: 0, artan: 0 };
-            let miktar = tl / birimFiyat;
-            miktar = naTaneMi(t) ? Math.floor(miktar + 1e-9) : Math.floor(miktar * 100 + 1e-9) / 100;
+            if (!(birimFiyat > 0)) return { t, birimFiyat: 0, miktar: 0, artan: 0, gram: 0 };
+            const oran = tl / birimFiyat;
+            const miktar = naTaneMi(t) ? Math.floor(oran + 1e-9) : Math.floor(oran * 100 + 1e-9) / 100;
             const artan = Math.max(0, tl - miktar * birimFiyat);
-            return { t, birimFiyat, miktar, artan };
+            // 24A Gr: adetin yanında, 24A Has'taki gibi bu paranın kaç gram ettiği de (kuruşlu gram)
+            const gram = t === 'gram24_1g' ? Math.floor(oran * 100 + 1e-9) / 100 : 0;
+            return { t, birimFiyat, miktar, artan, gram };
         }
 
         let naSonSonuc = null; // paylaşım görseli için
@@ -5807,7 +5810,7 @@
                         : `birim ${fiyatMetni(k.birimFiyat)}${k.artan >= 0.01 ? ` · ${naParaMetni(k.artan)} artar` : ''}`;
                     return `<div class="list-item na-kalem ${yetmez ? 'yetmez' : ''}">
                         <div><div class="na-kalem-isim">${esc(naIsim(k.t))}</div><div class="na-kalem-alt">${alt}</div></div>
-                        <div class="na-kalem-sag"><div class="na-kalem-miktar">${naSayiYaz(k.miktar, naTaneMi(k.t) ? 0 : 2)}</div><div class="na-kalem-birim">${k.t === 'gram24_1g' ? `adet · ${naSayiYaz(k.miktar, 0)} gram` : naBirim(k.t)}</div></div>
+                        <div class="na-kalem-sag"><div class="na-kalem-miktar">${naSayiYaz(k.miktar, naTaneMi(k.t) ? 0 : 2)}</div><div class="na-kalem-birim">${k.t === 'gram24_1g' ? `adet · ${naSayiYaz(k.gram, 2)} gram` : naBirim(k.t)}</div></div>
                     </div>`;
                 }).join('');
                 return kalemler;
@@ -5851,8 +5854,11 @@
             acik:  { ad: '☀️ Açık',  zemin: ['#ffffff', '#f7f4ed', '#eee7d8'], parilti: 'rgba(222,165,20,0.16)', yazi: '#1d1d1f', soluk: 'rgba(29,29,31,0.56)', baslikVurgu: '#a87600',
                      rozet: '#f2c230', rozetYazi: '#1d1d1f', kart: '#ffffff', kartCizgi: 'rgba(0,0,0,0.07)', yesil: '#14853f', kirmizi: '#c0392b', golge: 'rgba(80,60,10,0.10)' }
         };
+        const PG_VARSAYILAN_IPUCU = "WhatsApp'ı seçip “Durumum”a dokunun. Görsel durum ekranı boyutunda (1080×1920).";
         const PG_PENCERE_BASLIGI = { fiyat: '📤 Fiyatları Paylaş', neAlirim: '📤 Ne Alırım? Paylaş', varlik: '📤 Varlığımı Paylaş' };
-        let pgDurum = { tema: 'gece', kalemler: Object.keys(TUR_BILGI), not: '', tutarGizle: false };
+        // Değişimin hesaplanacağı dönem: son 24 saat, 1 hafta, 1 ay, 1 yıl ya da seçilen bir tarih
+        const PG_DONEMLER = { '24s': { ad: '24 saat', gun: 1 }, '7g': { ad: '1 hafta', gun: 7 }, '30g': { ad: '1 ay', gun: 30 }, '365g': { ad: '1 yıl', gun: 365 }, tarih: { ad: '📅 Tarih seç' } };
+        let pgDurum = { tema: 'gece', kalemler: Object.keys(TUR_BILGI), not: '', tutarGizle: false, donem: '24s', donemTarih: '' };
         try { Object.assign(pgDurum, JSON.parse(localStorage.getItem('kasam_paylas_gorsel') || '{}')); } catch (e) {}
         let pgTur = 'fiyat';
         let pgBlob = null, pgCizimNo = 0, pgNotZamanlayici = null;
@@ -5872,12 +5878,42 @@
             return { altin, doviz };
         }
         function pgIsim(t) { return PG_ISIM[t] || turBilgi(t).isim; }
-        function pgDegisim(t) {
+        function pgDonem() { return PG_DONEMLER[pgDurum.donem] && (pgDurum.donem !== 'tarih' || pgDurum.donemTarih) ? pgDurum.donem : '24s'; }
+        // Karşılaştırılacak an: seçilen günün sonu ya da dönemin başı
+        function pgReferansAni() {
+            const d = pgDonem();
+            if (d === 'tarih') return new Date(pgDurum.donemTarih + 'T23:59:59');
+            return new Date(Date.now() - PG_DONEMLER[d].gun * 86400000);
+        }
+        function pgTarihKisa(t) { return t.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }); }
+        // Dipnot ve özet satırları için dönem yazısı
+        function pgDonemEtiketi() { return pgDonem() === '24s' ? 'son 24 saat' : pgTarihKisa(pgReferansAni()) + ' → bugün'; }
+        function pgDonemDipnotu() { return pgDonem() === '24s' ? 'Değişimler son 24 saate göredir' : `Değişimler ${pgTarihKisa(pgReferansAni())} fiyatlarına göredir`; }
+        // Dönem değişimi o andan önceki son kayda bakar; o kayıt açılışta yüklenen son 35 günün
+        // dışında kalabileceğinden 24 saat dışındaki seçimlerde geçmişin tamamı (bir kez) yüklenir
+        function pgGecmisGerekirMi() {
+            return pgDonem() !== '24s' && !gecmisTamYuklendi.fiyat;
+        }
+        // Fiyat panelindeki yüzdeyle aynı hesap, seçilen ana göre
+        function pgDonemDegisimi(anahtar) {
+            return Number(canliFiyatlar[anahtar]) > 0 ? degisimYuzdesiHesapla(anahtar, pgReferansAni()) : null;
+        }
+        // Satış fiyatı değişimi (fiyat ve Ne Alırım görselleri). Döviz kurlarının geçmişi tutulmadığından
+        // döviz için yalnızca kaynağın verdiği günlük değişim gösterilir.
+        function pgDegisim(t, alisFiyatiyla) {
             if (dovizTuruMu(t)) {
+                if (pgDonem() !== '24s') return null;
                 const d = (dovizListesi || []).find(x => x.kod === dovizKodu(t));
                 return d && typeof d.degisimYuzde === 'number' ? d.degisimYuzde : null;
             }
-            return TUR_SATIS_FIYAT_KEY[t] ? degisimYuzdesiHesapla(TUR_SATIS_FIYAT_KEY[t]) : null;
+            const anahtar = (alisFiyatiyla ? TUR_ALIS_FIYAT_KEY : TUR_SATIS_FIYAT_KEY)[t];
+            return anahtar ? pgDonemDegisimi(anahtar) : null;
+        }
+        // Yazı parçaları: her parça kendi renginde (ör. soluk ayrıntı + yeşil değişim)
+        function pgParca(metin, renk) { return [{ metin, renk: renk || 'soluk' }]; }
+        function pgDegisimParcasi(yuzde, onEk) {
+            if (yuzde === null || yuzde === undefined || Math.abs(yuzde) < 0.005) return [];
+            return [{ metin: (onEk || '') + (yuzde > 0 ? '▲ ' : '▼ ') + yuzdeMetni(Math.abs(yuzde), 2), renk: yuzde > 0 ? 'yesil' : 'kirmizi' }];
         }
         function pgFiyat(t, v) {
             if (!(v > 0)) return '—';
@@ -5902,15 +5938,14 @@
         }
 
         // --- İçerik: her tür; başlık, (varsa) özet kartı, sütunlar ve satırları verir ---
-        // Satır: { t (simge), isim, alt: {metin, renk}, kolonlar: [alış, satış] ya da sag: {ust, alt: {metin, renk}} }
+        // Satır: { t (simge), isim, alt: [parçalar], kolonlar: [alış, satış] ya da sag: {ust, alt: [parçalar]} }
         function pgFiyatIcerik() {
             const { altin, doviz } = pgSeciliKalemler();
             const satir = t => {
-                const y = pgDegisim(t);
-                const hareket = y !== null && Math.abs(y) >= 0.005;
+                const degisim = pgDegisimParcasi(pgDegisim(t));
                 return {
                     t, isim: pgIsim(t),
-                    alt: hareket ? { metin: (y > 0 ? '▲ ' : '▼ ') + yuzdeMetni(Math.abs(y), 2), renk: y > 0 ? 'yesil' : 'kirmizi' } : null,
+                    alt: degisim.length ? degisim : null,
                     kolonlar: [pgFiyat(t, turGuncelAlisFiyati(t)), pgFiyat(t, turGuncelSatisFiyati(t))]
                 };
             };
@@ -5920,7 +5955,7 @@
                 ustSatir: pgGunMetni(pgFiyatZamani()),
                 sutunlar: ['ALIŞ', 'SATIŞ'],
                 bolumler: [{ satirlar: altin.map(satir) }, { baslik: 'DÖVİZ', satirlar: doviz.map(satir) }],
-                dipnot: 'Değişimler son 24 saate göredir · Fiyatlar bilgi amaçlıdır',
+                dipnot: pgDonemDipnotu() + ' · Fiyatlar bilgi amaçlıdır',
                 bos: 'Gösterilecek fiyat seçin'
             };
         }
@@ -5929,7 +5964,14 @@
             const s = naSonSonuc || { tl: 0, kalemler: [] };
             let ozet;
             if (s.mod === 'varlik') {
-                ozet = { etiket: 'BOZDURULURSA', deger: naParaMetni(s.tl), satirlar: [{ metin: `${naMiktarMetni(s.varlik, s.miktar, 4)} ${pgIsim(s.varlik)} · alış fiyatıyla`, renk: 'soluk' }] };
+                // Bozdurulan varlığın değeri seçilen döneme göre ne kadar değişti
+                const yuzde = pgDegisim(s.varlik, true);
+                const satirlar = [{ metin: `${naMiktarMetni(s.varlik, s.miktar, 4)} ${pgIsim(s.varlik)} · alış fiyatıyla`, renk: 'soluk' }];
+                if (yuzde !== null && Math.abs(yuzde) >= 0.005) {
+                    const eski = s.tl / (1 + yuzde / 100);
+                    satirlar.push({ metin: `${yuzde > 0 ? '▲' : '▼'} ${pgIsaretliTL(s.tl - eski)} (${yuzdeMetni(Math.abs(yuzde), 2)}) · ${pgDonemEtiketi()}`, renk: yuzde > 0 ? 'yesil' : 'kirmizi' });
+                }
+                ozet = { etiket: 'BOZDURULURSA', deger: naParaMetni(s.tl), satirlar };
             } else if (s.paraBirimi && s.paraBirimi !== 'TL') {
                 ozet = { etiket: 'BÜTÇE', deger: `${naSayiYaz(s.tutar)} ${s.paraBirimi}`, satirlar: [{ metin: `≈ ${pgTL(s.tl)} · 1 ${s.paraBirimi} = ${fiyatMetni(s.kur)} (alış kuru)`, renk: 'soluk' }] };
             } else {
@@ -5937,12 +5979,14 @@
             }
             const satir = k => {
                 const ust = `${naSayiYaz(k.miktar, naTaneMi(k.t) ? 0 : 2)} ${k.t === 'gram24_1g' ? 'adet' : naBirim(k.t)}`;
-                const gram = k.t === 'gram24_1g' ? `${naSayiYaz(k.miktar, 0)} gram` : '';
-                const alt = { metin: `birim ${fiyatMetni(k.birimFiyat)}${k.artan >= 0.01 ? ' · ' + naParaMetni(k.artan) + ' artar' : ''}`, renk: 'soluk' };
+                const gram = k.t === 'gram24_1g' ? `${naSayiYaz(k.gram, 2)} gram` : '';
+                const yuzde = pgDegisim(k.t);
+                const ayrinti = pgParca(`birim ${fiyatMetni(k.birimFiyat)}${k.artan >= 0.01 ? ' · ' + naParaMetni(k.artan) + ' artar' : ''}`);
+                const alt = ayrinti.concat(pgDegisimParcasi(yuzde, ' · '));
                 return {
                     t: k.t, isim: pgIsim(k.t), alt,
-                    sag: { ust, alt: gram ? { metin: gram, renk: 'soluk' } : null },
-                    kutu: { ust, ek: gram, detay: alt }
+                    sag: { ust, alt: gram ? pgParca(gram) : null },
+                    kutu: { ust, ek: gram, detay: ayrinti, degisim: pgDegisimParcasi(yuzde) }
                 };
             };
             const alinabilir = (s.tl > 0 ? s.kalemler : []).filter(k => k.miktar > 0);
@@ -5955,7 +5999,7 @@
                     { satirlar: alinabilir.filter(k => NA_ALTIN.includes(k.t)).map(satir) },
                     { baslik: 'DÖVİZ VE GÜMÜŞ', satirlar: alinabilir.filter(k => !NA_ALTIN.includes(k.t)).map(satir) }
                 ],
-                dipnot: 'Güncel satış fiyatlarıyla · Kuyumcu fiyatı farklı olabilir',
+                dipnot: pgDonemDipnotu() + ' · Güncel satış fiyatlarıyla',
                 bos: 'Bu tutar hiçbir kaleme yetmiyor'
             };
         }
@@ -5972,10 +6016,15 @@
             const maliyetT = portfoyTurleri().reduce((s, t) => s + (ozetN[t].net > 1e-9 ? ozetN[t].maliyet : 0), 0);
             const karT = toplam - maliyetT;
             const karYuzdeT = maliyetT > 0 ? karT / maliyetT * 100 : null;
-            const gun = bugunkuVarlikDegisimi(ozetN);
+            // Elde tutulan miktarlarla, seçilen dönemdeki fiyat hareketinin değere etkisi
+            // (kalemlerdeki yüzdeyle aynı hesap: o yüzdeye karşılık gelen eski fiyat)
+            const donem = varlikDegisimiHesapla(ozetN, a => {
+                const y = pgDonemDegisimi(a);
+                return y === null ? null : canliFiyatlar[a] / (1 + y / 100);
+            });
             const renk = v => v >= 0 ? 'yesil' : 'kirmizi';
-            const gunSatiri = gun && Math.abs(gun.degisim) >= 1
-                ? { metin: `${gun.degisim > 0 ? '▲' : '▼'} ${gizli ? yuzdeMetni(Math.abs(gun.yuzde), 2) : pgIsaretliTL(gun.degisim) + ' (' + yuzdeMetni(Math.abs(gun.yuzde), 2) + ')'} bugün`, renk: renk(gun.degisim) }
+            const gunSatiri = donem && Math.abs(donem.degisim) >= 1
+                ? { metin: `${donem.degisim > 0 ? '▲' : '▼'} ${gizli ? yuzdeMetni(Math.abs(donem.yuzde), 2) : pgIsaretliTL(donem.degisim) + ' (' + yuzdeMetni(Math.abs(donem.yuzde), 2) + ')'} · ${pgDonemEtiketi()}`, renk: renk(donem.degisim) }
                 : null;
             const karSatiri = karYuzdeT !== null
                 ? { metin: `Kâr/Zarar ${pgIsaretliTL(karT)} (${karT >= 0 ? '+' : '−'}${yuzdeMetni(Math.abs(karYuzdeT))})`, renk: renk(karT) }
@@ -5989,19 +6038,26 @@
             const satir = k => {
                 const pay = toplam > 0 ? k.deger / toplam * 100 : 0;
                 const karYuzdeMetni = k.karYuzde !== null ? (k.kar >= 0 ? '+' : '−') + yuzdeMetni(Math.abs(k.karYuzde)) : '';
-                const karMetni = k.karYuzde !== null ? { metin: gizli ? karYuzdeMetni + ' kâr/zarar' : `${pgIsaretliTL(k.kar)} (${karYuzdeMetni})`, renk: renk(k.kar) } : null;
+                const karMetni = k.karYuzde !== null ? pgParca(gizli ? karYuzdeMetni + ' kâr/zarar' : `${pgIsaretliTL(k.kar)} (${karYuzdeMetni})`, renk(k.kar)) : null;
                 if (k.t === null) {
                     const ust = gizli ? yuzdeMetni(pay) : pgTL(k.deger);
-                    const alt = gizli ? null : { metin: yuzdeMetni(pay) + ' pay', renk: 'soluk' };
+                    const alt = gizli ? null : pgParca(yuzdeMetni(pay) + ' pay');
                     return { t: null, isim: `Diğer (${k.diger} kalem)`, alt, sag: { ust, alt: null }, kutu: { ust, ek: '', detay: alt } };
                 }
-                if (gizli) return { t: k.t, isim: pgIsim(k.t), alt: karMetni, sag: { ust: yuzdeMetni(pay), alt: null }, kutu: { ust: yuzdeMetni(pay), ek: 'pay', detay: karMetni } };
+                // Dönem değişimi (alış fiyatı) adın altında, renkli
+                const donemYuzde = pgDegisim(k.t, true);
+                const donemParcasi = pgDegisimParcasi(donemYuzde, ' · ');
+                const kisaMiktar = `${naSayiYaz(k.net, 4)} ${k.t === 'gram24_1g' ? 'adet' : kisaBirim(k.t)}`;
+                if (gizli) {
+                    const alt = (karMetni || []).concat(donemParcasi);
+                    return { t: k.t, isim: pgIsim(k.t), alt: alt.length ? alt : null, sag: { ust: yuzdeMetni(pay), alt: null }, kutu: { ust: yuzdeMetni(pay), ek: 'pay', detay: karMetni, degisim: pgDegisimParcasi(donemYuzde) } };
+                }
                 const ust = k.deger > 0 ? pgTL(k.deger) : '—';
                 return {
                     t: k.t, isim: pgIsim(k.t),
-                    alt: { metin: `${miktarEtiketi(k.t, naSayiYaz(k.net, 4))} · ${yuzdeMetni(pay)}`, renk: 'soluk' },
+                    alt: pgParca(`${kisaMiktar} · ${yuzdeMetni(pay)}`).concat(donemParcasi),
                     sag: { ust, alt: karMetni },
-                    kutu: { ust, ek: yuzdeMetni(pay), detay: karMetni || { metin: miktarEtiketi(k.t, naSayiYaz(k.net, 4)), renk: 'soluk' } }
+                    kutu: { ust, ek: yuzdeMetni(pay), detay: karMetni || pgParca(kisaMiktar), degisim: pgDegisimParcasi(donemYuzde) }
                 };
             };
             const sahip = aktifSahipBul();
@@ -6013,7 +6069,7 @@
                     : { etiket: 'TOPLAM DEĞER', deger: pgTL(toplam), satirlar: [gunSatiri, karSatiri].filter(Boolean) }) : null,
                 sutunlar: [gizli ? 'PAY' : 'DEĞER'],
                 bolumler: [{ satirlar: kalemler.map(satir) }],
-                dipnot: gizli ? 'Oranlar güncel alış fiyatlarıyla hesaplanmıştır' : 'Güncel alış fiyatlarıyla hesaplanmıştır',
+                dipnot: pgDonemDipnotu() + (gizli ? ' · Oranlar alış fiyatıyla' : ' · Güncel alış fiyatlarıyla'),
                 bos: 'Elinizde varlık bulunmuyor'
             };
         }
@@ -6052,6 +6108,22 @@
             ctx.textAlign = hiza || 'left';
             ctx.fillText(metin, x, y);
             return ctx.measureText(metin).width;
+        }
+
+        // Parçalı yazı: sığmazsa hepsi birlikte küçülür; sağa hizalıda parçalar sağdan dizilir.
+        // Yazılan genişliği döndürür.
+        function pgParcaKalinligi(p) { return p.renk === 'soluk' ? 500 : 700; }
+        function pgParcaGenisligi(ctx, parcalar, b) {
+            return (parcalar || []).reduce((t, p) => { ctx.font = `${pgParcaKalinligi(p)} ${b}px ${PG_YAZI_TIPI}`; return t + ctx.measureText(p.metin).width; }, 0);
+        }
+        function pgYazParcali(ctx, parcalar, x, y, boyut, hiza, enFazlaGenislik, renkCoz) {
+            if (!parcalar || !parcalar.length) return 0;
+            let b = boyut;
+            while (b > 12 && pgParcaGenisligi(ctx, parcalar, b) > enFazlaGenislik) b -= 1;
+            const toplam = pgParcaGenisligi(ctx, parcalar, b);
+            let xx = hiza === 'right' ? x - toplam : x;
+            parcalar.forEach(p => { xx += pgYaz(ctx, p.metin, xx, y, b, pgParcaKalinligi(p), renkCoz(p.renk), 'left'); });
+            return toplam;
         }
 
         async function pgCiz() {
@@ -6155,11 +6227,14 @@
                     const ik = ad * 1.35;
                     if (s.t && ikonlar[s.t]) ctx.drawImage(ikonlar[s.t], x + 20, adY - ad * 0.36 - ik / 2, ik, ik);
                     const xAd = s.t ? x + 20 + ik + 12 : x + 22;
-                    pgYaz(ctx, s.isim, xAd, adY, ad, 700, T.yazi, 'left', x + kutuW - 18 - xAd);
+                    // Dönem değişimi ad satırının sağında (kutuda yer dar olsa da görünsün)
+                    const degisimW = s.kutu.degisim && s.kutu.degisim.length
+                        ? pgYazParcali(ctx, s.kutu.degisim, x + kutuW - 18, adY, kucuk + 2, 'right', kutuW * 0.4, renk) + 14 : 0;
+                    pgYaz(ctx, s.isim, xAd, adY, ad, 700, T.yazi, 'left', x + kutuW - 18 - degisimW - xAd);
                     const buyukY = adY + 14 * f + buyuk * 0.95;
                     const wb = pgYaz(ctx, s.kutu.ust, x + 22, buyukY, buyuk, 800, T.yazi, 'left', kutuW - 44);
                     if (s.kutu.ek) pgYaz(ctx, s.kutu.ek, x + 22 + wb + 12, buyukY, kucuk + 4, 600, T.soluk, 'left', Math.max(40, kutuW - 56 - wb));
-                    if (detayli && s.kutu.detay) pgYaz(ctx, s.kutu.detay.metin, x + 22, buyukY + 12 + kucuk, kucuk, s.kutu.detay.renk === 'soluk' ? 500 : 700, renk(s.kutu.detay.renk), 'left', kutuW - 44);
+                    if (detayli && s.kutu.detay) pgYazParcali(ctx, s.kutu.detay, x + 22, buyukY + 12 + kucuk, kucuk, 'left', kutuW - 44, renk);
                     if (i % 2 || i === tumSatirlar.length - 1) y += kutuH + bosluk;
                 });
             } else {
@@ -6183,7 +6258,10 @@
                     const genislik = isimSonu - xIsim;
                     if (s.alt) {
                         pgYaz(ctx, s.isim, xIsim, y + satirH * 0.47, isimB, 700, T.yazi, 'left', genislik);
-                        pgYaz(ctx, s.alt.metin, xIsim, y + satirH * 0.79, Math.min(32, satirH * 0.22), s.alt.renk === 'soluk' ? 500 : 700, renk(s.alt.renk), 'left', s.kolonlar ? genislik : xSag - 300 - xIsim + 40);
+                        const altB = Math.min(32, satirH * 0.22);
+                        const sagAltW = s.sag && s.sag.alt ? Math.min(300, pgParcaGenisligi(ctx, s.sag.alt, altB)) : 0;
+                        const altGenislik = s.kolonlar ? genislik : (sagAltW ? xSag - sagAltW - 28 : xSag - 260) - xIsim;
+                        pgYazParcali(ctx, s.alt, xIsim, y + satirH * 0.79, altB, 'left', altGenislik, renk);
                     } else {
                         pgYaz(ctx, s.isim, xIsim, y + satirH / 2 + isimB * 0.36, isimB, 700, T.yazi, 'left', genislik);
                     }
@@ -6194,7 +6272,7 @@
                     } else if (s.sag) {
                         if (s.sag.alt) {
                             pgYaz(ctx, s.sag.ust, xSag, y + satirH * 0.47, fiyatB, 800, T.yazi, 'right', 280);
-                            pgYaz(ctx, s.sag.alt.metin, xSag, y + satirH * 0.79, Math.min(32, satirH * 0.22), s.sag.alt.renk === 'soluk' ? 500 : 700, renk(s.sag.alt.renk), 'right', 300);
+                            pgYazParcali(ctx, s.sag.alt, xSag, y + satirH * 0.79, Math.min(32, satirH * 0.22), 'right', 300, renk);
                         } else {
                             pgYaz(ctx, s.sag.ust, xSag, y + satirH / 2 + fiyatB * 0.36, fiyatB, 800, T.yazi, 'right', 280);
                         }
@@ -6220,6 +6298,12 @@
             document.getElementById('pgTemalar').innerHTML = Object.entries(PG_TEMALAR).map(([k, v]) =>
                 `<button class="na-chip ${pgDurum.tema === k ? 'aktif' : ''}" onclick="pgTemaSec('${k}')">${v.ad}</button>`).join('');
             document.getElementById('pgGizleBtn').classList.toggle('aktif', !!pgDurum.tutarGizle);
+            document.getElementById('pgDonemler').innerHTML = Object.entries(PG_DONEMLER).map(([k, v]) =>
+                `<button class="na-chip ${pgDurum.donem === k ? 'aktif' : ''}" onclick="pgDonemSec('${k}')">${v.ad}</button>`).join('');
+            const tarihEl = document.getElementById('pgTarih');
+            tarihEl.style.display = pgDurum.donem === 'tarih' ? 'block' : 'none';
+            tarihEl.max = yerelGunAnahtari(Date.now());
+            tarihEl.value = pgDurum.donemTarih || '';
             if (pgTur !== 'fiyat') return;
             const secili = new Set(pgDurum.kalemler);
             document.getElementById('pgAltinlar').innerHTML = Object.keys(TUR_BILGI).map(t =>
@@ -6235,9 +6319,10 @@
         async function paylasGorselAc(tur) {
             pgTur = PG_PENCERE_BASLIGI[tur] ? tur : 'fiyat';
             document.getElementById('pgNot').value = pgDurum.not || '';
-            document.getElementById('pgIpucu').innerText = "WhatsApp'ı seçip “Durumum”a dokunun. Görsel durum ekranı boyutunda (1080×1920).";
+            document.getElementById('pgIpucu').innerText = PG_VARSAYILAN_IPUCU;
             pgSecenekleriCiz();
             document.getElementById('paylasGorselModal').style.display = 'block';
+            if (pgDonem() !== '24s') await pgGecmisiHazirla();
             if (pgTur === 'fiyat' && !pgDovizKodlari().length) {
                 dovizGerekirseYenile().then(() => { pgSecenekleriCiz(); pgCiz(); }).catch(() => {});
             }
@@ -6248,6 +6333,34 @@
         }
         function pgTemaSec(k) {
             pgDurum.tema = k; pgDurumKaydet(); pgSecenekleriCiz(); pgCiz();
+        }
+        async function pgDonemSec(k) {
+            pgDurum.donem = k;
+            if (k === 'tarih' && !pgDurum.donemTarih) pgDurum.donemTarih = yerelGunAnahtari(Date.now() - 7 * 86400000);
+            pgDurumKaydet(); pgSecenekleriCiz();
+            await pgGecmisiHazirla();
+            pgCiz();
+        }
+        async function pgTarihDegisti(deger) {
+            if (!deger) return;
+            pgDurum.donemTarih = deger; pgDurumKaydet();
+            await pgGecmisiHazirla();
+            pgCiz();
+        }
+        // 35 günden eski bir an seçildiyse fiyat geçmişinin tamamı bir kez yüklenir;
+        // seçilen an kayıtların başlangıcından önceyse kullanıcıya söylenir
+        async function pgGecmisiHazirla() {
+            const ipucu = document.getElementById('pgIpucu');
+            if (pgGecmisGerekirMi()) {
+                ipucu.innerText = 'Fiyat geçmişi yükleniyor…';
+                try { await gecmisTamaminiYukle('fiyat'); } catch (e) {}
+            }
+            const ilk = fiyatGecmisi.length ? new Date(fiyatGecmisi[0].zaman) : null;
+            if (pgDonem() !== '24s' && (!ilk || ilk > pgReferansAni())) {
+                ipucu.innerText = ilk ? `Bu tarihte fiyat kaydı yok; kayıtlar ${pgTarihKisa(ilk)} tarihinde başlıyor. Değişim gösterilemez.` : 'Fiyat geçmişi yok; değişim gösterilemez.';
+            } else {
+                ipucu.innerText = pgDonem() !== '24s' ? 'Döviz kurlarının geçmişi tutulmadığı için dövizde dönem değişimi gösterilmez.' : PG_VARSAYILAN_IPUCU;
+            }
         }
         function pgTutarGizleDegistir() {
             pgDurum.tutarGizle = !pgDurum.tutarGizle; pgDurumKaydet(); pgSecenekleriCiz(); pgCiz();
