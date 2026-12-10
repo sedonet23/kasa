@@ -14,6 +14,11 @@
 //   3. Settings → Triggers → Cron Triggers → Add → */5 * * * *  (5 dakikada bir)
 //   3b. Settings → Bindings → Add → Service binding → Variable name: ALTIN, Service: kasam-altin-api
 //       (Cloudflare aynı hesaptaki Worker'a düz isteği engeller: "error code: 1042")
+//   3c. Settings → Variables and Secrets → Add → Type: Secret, Name: KAYDEDICI_SIFRE,
+//       Value: uzun rastgele bir şifre (en az 6 karakter) → Deploy.
+//       Uygulamada giriş sistemi var; veritabanı kuralları yalnızca giriş yapanlara izin verir.
+//       Kaydedici bu şifreyle kendi hesabına (KAYDEDICI_EPOSTA) giriş yapar; hesap yoksa ilk
+//       çalışmada kendisi açar. (Firebase → Authentication → E-posta/Şifre açık olmalı.)
 //   4. Deneme: https://kasam-kaydedici.<hesap>.workers.dev adresini açınca bir kez çalışır
 //      ve sonucu gösterir.
 
@@ -23,6 +28,9 @@ const ALTIN_API = 'https://kasam-altin-api.sedonet23.workers.dev/';
 const GUMUS_SAYFASI = 'https://altin.doviz.com/gumus';
 const BELGELER = `projects/${PROJE}/databases/(default)/documents`;
 const FIRESTORE = `https://firestore.googleapis.com/v1/${BELGELER}`;
+const KIMLIK = 'https://identitytoolkit.googleapis.com/v1/accounts';
+// Veritabanı kurallarında bu e-posta "fiyat kaydedici" olarak tanınır (firestore.rules)
+const KAYDEDICI_EPOSTA = 'kaydedici@kasa-9ed57.firebaseapp.com';
 
 const ALTIN_ANAHTARLARI = ['gram24s', 'gram24a', 'gram24_1g_s', 'gram24_1g_a', 'gram22s', 'gram22a',
     'ceyreks', 'ceyreka', 'yarims', 'yarima', 'atas', 'ataa'];
@@ -122,13 +130,48 @@ function enSonKayit(fields) {
     return kayitlar.reduce((a, b) => (String(a.zaman) > String(b.zaman) ? a : b));
 }
 
+// ---- Giriş: kurallar yalnızca giriş yapmış hesaplara izin verir ----
+let jeton = null; // { idToken, bitis } — Worker örneği yaşadıkça (yaklaşık 1 saat) tekrar kullanılır
+async function kimlikIstegi(islem, eposta, sifre) {
+    const r = await fetch(`${KIMLIK}:${islem}?key=${API_ANAHTARI}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: eposta, password: sifre, returnSecureToken: true }),
+        signal: AbortSignal.timeout(15000)
+    });
+    const d = await r.json().catch(() => ({}));
+    return { ok: r.ok, d, mesaj: (d && d.error && d.error.message) || ('HTTP ' + r.status) };
+}
+async function jetonAl(env) {
+    const sifre = env && env.KAYDEDICI_SIFRE;
+    if (!sifre) return null; // şifre tanımlı değilse girişsiz dener (yalnızca eski, herkese açık kurallarla çalışır)
+    if (jeton && jeton.bitis > Date.now() + 60000) return jeton.idToken;
+    const eposta = (env && env.KAYDEDICI_EPOSTA) || KAYDEDICI_EPOSTA;
+    let g = await kimlikIstegi('signInWithPassword', eposta, sifre);
+    if (!g.ok) {
+        if (/OPERATION_NOT_ALLOWED/.test(g.mesaj)) throw new Error('Kaydedici girişi: Firebase\'de E-posta/Şifre girişi açık değil (Authentication → Sign-in method).');
+        // Hesap yoksa (ilk çalışma) açılır; varsa şifre yanlıştır
+        const k = await kimlikIstegi('signUp', eposta, sifre);
+        if (k.ok) g = k;
+        else if (/EMAIL_EXISTS/.test(k.mesaj)) throw new Error('Kaydedici girişi: KAYDEDICI_SIFRE yanlış (' + g.mesaj + ').');
+        else throw new Error('Kaydedici girişi: ' + k.mesaj);
+    }
+    jeton = { idToken: g.d.idToken, bitis: Date.now() + (Number(g.d.expiresIn) || 3600) * 1000 };
+    return jeton.idToken;
+}
+function basliklar(idToken, ek) {
+    const h = Object.assign({}, ek || {});
+    if (idToken) h.Authorization = 'Bearer ' + idToken;
+    return h;
+}
+
 // Karşılaştırma, hangi günde olursa olsun en son kayıtla yapılır. Eskiden yalnızca bugünün
 // dokümanına bakılıyordu; her gece yeni gün başlayınca (03:00) fiyat aynı olsa da kayıt atılıyordu.
-async function sonKayitGetir(koleksiyon, gun) {
+async function sonKayitGetir(koleksiyon, gun, idToken) {
     try {
         const r = await fetch(`${FIRESTORE}:runQuery?key=${API_ANAHTARI}`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: basliklar(idToken, { 'Content-Type': 'application/json' }),
             body: JSON.stringify({ structuredQuery: {
                 from: [{ collectionId: koleksiyon }],
                 orderBy: [{ field: { fieldPath: '__name__' }, direction: 'DESCENDING' }],
@@ -142,17 +185,17 @@ async function sonKayitGetir(koleksiyon, gun) {
         return satir ? enSonKayit(satir.document.fields) : null;
     } catch (e) {
         // Sorgu çalışmazsa bugünün dokümanına bak
-        const r = await fetch(`${FIRESTORE}/${koleksiyon}/${gun}?key=${API_ANAHTARI}`, { signal: AbortSignal.timeout(15000) });
+        const r = await fetch(`${FIRESTORE}/${koleksiyon}/${gun}?key=${API_ANAHTARI}`, { headers: basliklar(idToken), signal: AbortSignal.timeout(15000) });
         if (r.status === 404) return null;
         if (!r.ok) throw new Error('Firestore okuma: HTTP ' + r.status);
         return enSonKayit((await r.json()).fields);
     }
 }
 
-async function yaz(writes) {
+async function yaz(writes, idToken) {
     const r = await fetch(`${FIRESTORE}:commit?key=${API_ANAHTARI}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: basliklar(idToken, { 'Content-Type': 'application/json' }),
         body: JSON.stringify({ writes }),
         signal: AbortSignal.timeout(15000)
     });
@@ -166,7 +209,11 @@ async function calistir(env) {
     const gun = zaman.slice(0, 10);
     const nabizAdi = `${BELGELER}/ayarlar/${nabizDoc}`;
 
-    const [altin, gumus, son] = await Promise.allSettled([altinGetir(env), gumusGetir(), sonKayitGetir(koleksiyon, gun)]);
+    let idToken = null;
+    try { idToken = await jetonAl(env); }
+    catch (e) { return { kaydedildi: false, hata: e.message }; } // girişsiz yazılamaz; sonuç tarayıcıda görünür
+
+    const [altin, gumus, son] = await Promise.allSettled([altinGetir(env), gumusGetir(), sonKayitGetir(koleksiyon, gun, idToken)]);
 
     if (altin.status === 'rejected') {
         // Altın alınamadıysa kayıt yok; "sonCalisma" eskide kalır, 15 dk sonra uygulamalar
@@ -175,7 +222,7 @@ async function calistir(env) {
         await yaz([{
             update: { name: nabizAdi, fields: { sonHata: kodla(hata), sonHataZamani: kodla(zaman) } },
             updateMask: { fieldPaths: ['sonHata', 'sonHataZamani'] }
-        }]);
+        }], idToken);
         return { kaydedildi: false, hata };
     }
 
@@ -209,10 +256,10 @@ async function calistir(env) {
         fiyat,
         gumusKaynak: gumus.status === 'fulfilled' ? gumus.value.kaynak : '',
         sonHata: hatalar.join(' | '),
-        surum: 1
+        surum: 2
     };
     writes.push({ update: { name: nabizAdi, fields: kodla(nabiz).mapValue.fields } });
-    await yaz(writes);
+    await yaz(writes, idToken);
     return { kaydedildi: !!kayit, fiyat, hata: nabiz.sonHata || undefined };
 }
 

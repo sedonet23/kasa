@@ -2,6 +2,23 @@
 
 Kişisel altın, gümüş ve döviz takip uygulaması: https://sedonet23.github.io/kasa/
 
+## Kullanıcılar
+
+Herkes e-posta ve şifreyle kendi hesabını açar; her kullanıcının varlıkları, varlık paketleri,
+hedefleri, alarmları ve varlık geçmişi yalnızca kendisine görünür. Fiyatlar ve fiyat geçmişi ortaktır.
+Uygulamaya ilk giriş yapan kişi yöneticidir: giriş sisteminden önceki verileri kendi hesabına taşıyabilir
+ve ortak fiyat geçmişinden kayıt silebilir.
+
+### Kurulum (bir kez, bu sırayla)
+
+1. Firebase konsolu → Authentication → Get started → Sign-in method → **Email/Password** → Enable → Save
+2. Fiyat kaydedici: yeni `worker/kasam-kaydedici.js` kodunu yapıştır; Settings → Variables and Secrets →
+   Add → Secret → `KAYDEDICI_SIFRE` = uzun rastgele bir şifre → Deploy. Worker adresini açınca
+   `"kaydedildi"` görünmeli (hesabını ilk çalışmada kendisi açar).
+3. Uygulamayı aç → **Hesap oluştur** → ilk kişi olarak eski verilerin taşınmasını onayla.
+4. Firebase konsolu → Firestore Database → Rules → `firestore.rules` dosyasının tamamını yapıştır → Publish.
+   (Bundan sonra girişsiz eski uygulama sürümleri veriye erişemez.)
+
 ## Veri kaynakları
 
 | Veri | Kaynak |
@@ -10,7 +27,7 @@ Kişisel altın, gümüş ve döviz takip uygulaması: https://sedonet23.github.
 | Döviz, BIST, Brent, Ons | `kasam-piyasa` worker (doviz.com) |
 | Gram gümüş | `kasam-kaydedici` worker → yoksa `veri/kasam-veri.json` |
 | Yedek veri | `veri/kasam-veri.json` (GitHub Actions, `scripts/veri-cek.js`) |
-| Kullanıcı verisi | Firestore (`kasa-9ed57`) |
+| Kullanıcı verisi | Firestore (`kasa-9ed57`), giriş: Firebase Authentication (e-posta/şifre) |
 
 ## Fiyat kaydedici (worker/kasam-kaydedici.js)
 
@@ -28,10 +45,18 @@ Kurulmazsa uygulama eskisi gibi kaydı kendisi yapar (yalnızca açıkken).
 
 ## Firestore koleksiyonları
 
-- `portfoy`, `hedefler` (varsayılan hesap), `portfoy_<hesap>`, `hedefler_<hesap>`
-- `ayarlar/sahipler`: varlık hesapları listesi (tüm cihazlarda ortak)
-- `ayarlar/kaydedici`: fiyat kaydedicinin son çalışması ve güncel fiyatı
-- `fiyatGunluk/<gün>`: fiyat geçmişi, gün başına bir doküman (`kayitlar` dizisi)
-- `varlikGunluk/<gün>`, `varlikGunluk_<hesap>/<gün>`: hesap başına varlık değeri geçmişi
+Kişisel (`kullanicilar/<uid>/` altında, yalnızca o kullanıcı erişir):
+- `portfoy`, `hedefler` (varsayılan paket), `portfoy_<paket>`, `hedefler_<paket>`
+- `ayarlar/sahipler`: varlık paketleri listesi (kullanıcının tüm cihazlarında ortak)
+- `varlikGunluk/<gün>`, `varlikGunluk_<paket>/<gün>`: paket başına varlık değeri geçmişi
 - `alarmlar`
-- `fiyatGecmisi`, `varlikGecmisi`: eski düzen; her cihazda ilk açılışta yeni düzene taşınır
+
+Ortak (kökte):
+- `fiyatGunluk/<gün>`: fiyat geçmişi, gün başına bir doküman (`kayitlar` dizisi)
+- `ayarlar/kaydedici`: fiyat kaydedicinin son çalışması ve güncel fiyatı
+- `ayarlar/yonetim`: yönetici (ilk giriş yapan)
+- `fiyatGecmisi`: eski düzen fiyat geçmişi; cihazlarda ilk açılışta `fiyatGunluk`'a taşınır
+- Kökteki `portfoy`, `hedefler`, `alarmlar`, `ayarlar/sahipler`, `varlikGunluk*`: giriş sisteminden önceki
+  veriler; yöneticinin hesabına kopyalanır, yedek olarak yerinde kalır (yalnızca okunur)
+
+Kurallar: `firestore.rules`

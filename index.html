@@ -19,6 +19,7 @@
     <!-- Firebase SDK (Compat) -->
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
     <!-- Chart.js -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
     <script>
@@ -33,6 +34,18 @@
 
         firebase.initializeApp(firebaseConfig);
         const db = firebase.firestore();
+        const auth = firebase.auth();
+
+        // Her kullanıcının verisi kendine ait: kullanicilar/{uid}/... altında durur.
+        // Fiyat geçmişi, fiyat kaydedicinin nabzı ve yönetim bilgisi herkes için ortaktır (kökte).
+        const ORTAK_KOLEKSIYONLAR = ['fiyatGunluk', 'fiyatGecmisi'];
+        const ORTAK_AYARLAR = ['kaydedici', 'yonetim'];
+        function kolYolu(koleksiyon, docId) {
+            if (ORTAK_KOLEKSIYONLAR.includes(koleksiyon)) return koleksiyon;
+            if (koleksiyon === 'ayarlar' && ORTAK_AYARLAR.includes(docId)) return koleksiyon;
+            if (!window.aktifKullaniciUid) throw new Error('Giriş yapılmamış');
+            return 'kullanicilar/' + window.aktifKullaniciUid + '/' + koleksiyon;
+        }
 
         // Son bulut hatası yan menüde gösterilir (telefonda konsol yok)
         function bulutHatasi(e) {
@@ -59,7 +72,7 @@
 
         window.firestoreKaydet = async function(koleksiyon, veriListesi) {
             try {
-                const ref = db.collection(koleksiyon);
+                const ref = db.collection(kolYolu(koleksiyon));
                 const mevcut = await ref.get();
                 const islemler = [];
                 mevcut.forEach(d => {
@@ -74,7 +87,7 @@
 
         window.firestoreYukle = async function(koleksiyon) {
             try {
-                const snapshot = await db.collection(koleksiyon).get();
+                const snapshot = await db.collection(kolYolu(koleksiyon)).get();
                 const dokumanlar = [];
                 snapshot.forEach(d => dokumanlar.push(d));
                 dokumanlar.sort((a, b) => itemNumarasi(a.id) - itemNumarasi(b.id));
@@ -88,7 +101,7 @@
         // Bir koleksiyondaki tüm dokümanları siler (ör. silinen varlık hesabının geçmişi)
         window.firestoreKoleksiyonuTemizle = async function(koleksiyon) {
             try {
-                const mevcut = await db.collection(koleksiyon).get();
+                const mevcut = await db.collection(kolYolu(koleksiyon)).get();
                 const islemler = [];
                 mevcut.forEach(d => islemler.push(b => b.delete(d.ref)));
                 await topluIslemCalistir(islemler);
@@ -100,7 +113,7 @@
         // Tek doküman dinleme: başka bir cihazdaki değişiklik anında gelir
         window.firestoreDocDinle = function(koleksiyon, docId, geriCagir) {
             try {
-                return db.collection(koleksiyon).doc(docId).onSnapshot(
+                return db.collection(kolYolu(koleksiyon, docId)).doc(docId).onSnapshot(
                     snap => geriCagir(snap.exists ? snap.data() : null),
                     e => console.error("Firestore dinleme hatası:", e)
                 );
@@ -112,7 +125,7 @@
 
         // Tek dokümanı oku-değiştir-yaz (aynı anda iki cihaz yazarsa biri diğerini ezmez)
         window.firestoreDocGuncelle = async function(koleksiyon, docId, degistir) {
-            const ref = db.collection(koleksiyon).doc(docId);
+            const ref = db.collection(kolYolu(koleksiyon, docId)).doc(docId);
             return db.runTransaction(async t => {
                 const snap = await t.get(ref);
                 const yeni = degistir(snap.exists ? snap.data() : null);
@@ -129,7 +142,7 @@
 
         window.gunlukYukle = async function(koleksiyon, baslangicGun) {
             try {
-                let sorgu = db.collection(koleksiyon);
+                let sorgu = db.collection(kolYolu(koleksiyon));
                 if (baslangicGun) sorgu = sorgu.where(firebase.firestore.FieldPath.documentId(), '>=', baslangicGun);
                 const snapshot = await sorgu.get();
                 const liste = [];
@@ -147,7 +160,7 @@
         window.gunlukKayitEkle = async function(koleksiyon, kayit) {
             try {
                 const gun = gunAnahtari(kayit.zaman);
-                await db.collection(koleksiyon).doc(gun).set(
+                await db.collection(kolYolu(koleksiyon)).doc(gun).set(
                     { gun, kayitlar: firebase.firestore.FieldValue.arrayUnion(kayit) },
                     { merge: true }
                 );
@@ -158,7 +171,7 @@
 
         window.gunlukKayitSil = async function(koleksiyon, zaman) {
             try {
-                const ref = db.collection(koleksiyon).doc(gunAnahtari(zaman));
+                const ref = db.collection(kolYolu(koleksiyon)).doc(gunAnahtari(zaman));
                 await db.runTransaction(async t => {
                     const snap = await t.get(ref);
                     if (!snap.exists) return;
@@ -182,7 +195,7 @@
             });
             // Her gün ayrı yazılır: bir günün dokümanı yüzlerce kayıt taşıyabildiği için
             // hepsini tek toplu yazıma koymak istek boyutu sınırını aşabilir.
-            const ref = db.collection(koleksiyon);
+            const ref = db.collection(kolYolu(koleksiyon));
             const gunListesi = Object.keys(gunler);
             for (let i = 0; i < gunListesi.length; i += 8) {
                 await Promise.all(gunListesi.slice(i, i + 8).map(g => ref.doc(g).set(
@@ -195,7 +208,7 @@
         // Tek bir kaydı ekler/günceller (index degismedigi durumlar icin - duzenleme veya yeni ekleme)
         window.firestoreTekilKaydet = async function(koleksiyon, index, item) {
             try {
-                await db.collection(koleksiyon).doc(`item_${index}`).set(item);
+                await db.collection(kolYolu(koleksiyon)).doc(`item_${index}`).set(item);
             } catch (e) {
                 console.error("Firestore tekil kayıt hatası:", e); bulutHatasi(e);
             }
@@ -207,8 +220,8 @@
                 const batch = db.batch();
                 // silinenIndex'ten sonraki tum dokumanlari bir oncekinin yerine tasi
                 for (let i = silinenIndex + 1; i <= toplamUzunluk; i++) {
-                    const kaynak = await db.collection(koleksiyon).doc(`item_${i}`).get();
-                    const hedefRef = db.collection(koleksiyon).doc(`item_${i - 1}`);
+                    const kaynak = await db.collection(kolYolu(koleksiyon)).doc(`item_${i}`).get();
+                    const hedefRef = db.collection(kolYolu(koleksiyon)).doc(`item_${i - 1}`);
                     if (kaynak.exists) {
                         batch.set(hedefRef, kaynak.data());
                     } else {
@@ -216,11 +229,54 @@
                     }
                 }
                 // Son (artik fazla olan) dokumani sil
-                batch.delete(db.collection(koleksiyon).doc(`item_${toplamUzunluk}`));
+                batch.delete(db.collection(kolYolu(koleksiyon)).doc(`item_${toplamUzunluk}`));
                 await batch.commit();
             } catch (e) {
                 console.error("Firestore tekil silme hatası:", e); bulutHatasi(e);
             }
+        };
+
+        // ===== GİRİŞ SİSTEMİNDEN ÖNCEKİ ORTAK VERİLER =====
+        // Giriş gelmeden önce tüm veriler kökteki koleksiyonlardaydı. İlk giriş yapan kişi
+        // uygulamanın yöneticisi olur ve isterse bu verileri kendi hesabına taşır.
+        const ESKI_PAKET_KOLEKSIYONLARI = ['portfoy', 'hedefler', 'varlikGunluk', 'varlikGecmisi'];
+        async function eskiPaketKoleksiyonlari() {
+            const sahipDoc = await db.collection('ayarlar').doc('sahipler').get();
+            const liste = sahipDoc.exists && Array.isArray(sahipDoc.data().liste) ? sahipDoc.data().liste : [];
+            const idler = ['default'].concat(liste.map(x => x && x.id).filter(id => id && id !== 'default'));
+            const koleksiyonlar = ['alarmlar'];
+            idler.forEach(id => ESKI_PAKET_KOLEKSIYONLARI.forEach(t => koleksiyonlar.push(id === 'default' ? t : t + '_' + id)));
+            return { sahipDoc, koleksiyonlar };
+        }
+        window.eskiVeriVarMi = async function() {
+            const { sahipDoc } = await eskiPaketKoleksiyonlari();
+            if (sahipDoc.exists) return true;
+            for (const kol of ['portfoy', 'alarmlar', 'hedefler']) {
+                if (!(await db.collection(kol).get()).empty) return true;
+            }
+            return false;
+        };
+        // Kopyalar (eskiler yedek olarak yerinde kalır); aynı kimlikle yazdığı için yarıda kalırsa tekrar çalıştırılabilir
+        window.eskiVerileriTasi = async function(uid) {
+            const { sahipDoc, koleksiyonlar } = await eskiPaketKoleksiyonlari();
+            const islemler = [];
+            if (sahipDoc.exists) islemler.push(b => b.set(db.collection('kullanicilar/' + uid + '/ayarlar').doc('sahipler'), sahipDoc.data()));
+            for (const kol of koleksiyonlar) {
+                const snap = await db.collection(kol).get();
+                snap.forEach(d => islemler.push(b => b.set(db.collection('kullanicilar/' + uid + '/' + kol).doc(d.id), d.data())));
+            }
+            await topluIslemCalistir(islemler);
+            return islemler.length;
+        };
+        // İlk giriş yapan yönetici olur (aynı anda iki kişi denerse yalnızca biri)
+        window.yoneticiOlmayiDene = async function(kullanici) {
+            const ref = db.collection('ayarlar').doc('yonetim');
+            return db.runTransaction(async t => {
+                const d = await t.get(ref);
+                if (d.exists) return false;
+                t.set(ref, { sahipUid: kullanici.uid, eposta: kullanici.email || '', zaman: new Date().toISOString() });
+                return true;
+            });
         };
 
         window.firestoreHazir = true;
@@ -317,6 +373,25 @@
         .spark-col { margin-left: auto; align-items: flex-end !important; min-width: 62px; }
         .spark { width: 60px; height: 22px; display: block; overflow: visible; }
         .spark-col .price-change { min-width: 0; min-height: 13px; margin-left: 0; }
+
+        /* Giriş ekranı */
+        .giris-ekrani { position: fixed; inset: 0; z-index: 100000; background: var(--bg-color); display: flex; align-items: center; justify-content: center; padding: 24px; overflow-y: auto; }
+        .giris-kart { width: 100%; max-width: 360px; }
+        .giris-logo { display: flex; align-items: center; gap: 12px; justify-content: center; }
+        .giris-logo .logo-main { font-size: 34px; }
+        .giris-sikke { width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffe9a3, #e09a12); box-shadow: inset 0 0 0 5px rgba(122,74,0,0.25); }
+        .giris-alt { text-align: center; color: var(--text-muted); font-size: 13px; margin: 6px 0 26px; }
+        .giris-yukleniyor { text-align: center; color: var(--text-muted); font-size: 14px; padding: 30px 0; }
+        .giris-sekmeler { display: flex; gap: 8px; margin-bottom: 18px; }
+        .giris-sekmeler .na-chip { flex: 1; }
+        .giris-kart label { font-size: 12px; color: var(--text-muted); font-weight: 600; }
+        .giris-kart input { width: 100%; padding: 13px 12px; margin: 6px 0 14px; background: var(--input-bg); border: 1px solid var(--border); color: var(--text-color); border-radius: 10px; box-sizing: border-box; font-size: 16px; font-family: inherit; }
+        .giris-hata { color: var(--red); font-size: 13px; min-height: 18px; margin-bottom: 8px; line-height: 1.4; }
+        .giris-hata.bilgi { color: var(--green); }
+        .giris-btn { width: 100%; padding: 13px; font-size: 15px; font-weight: bold; border-radius: 10px; }
+        .giris-baglanti { display: block; margin: 14px auto 0; background: none; border: none; color: var(--accent-color); font-size: 13px; cursor: pointer; font-family: inherit; }
+        .giris-not { text-align: center; color: var(--text-muted); font-size: 11px; margin-top: 22px; line-height: 1.5; }
+        .side-menu-hesap { padding: 4px 18px 6px; font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
         /* Fiyat paylaşım görseli */
         .pg-modal { width: 92%; max-width: 380px; max-height: 92vh; overflow-y: auto; }
@@ -916,6 +991,33 @@
     </style>
 </head>
 <body>
+    <!-- Giriş ekranı: her kullanıcı kendi hesabıyla, verileri kendine özel -->
+    <div id="girisEkrani" class="giris-ekrani">
+        <div class="giris-kart">
+            <div class="giris-logo"><span class="giris-sikke"></span><span class="logo-main">Kasam</span></div>
+            <div class="giris-alt">Altın, döviz ve varlık takibi</div>
+            <div id="girisYukleniyor" class="giris-yukleniyor">Yükleniyor…</div>
+            <form id="girisFormu" style="display:none;" onsubmit="event.preventDefault(); girisFormuGonder();" novalidate>
+                <div class="giris-sekmeler">
+                    <button type="button" class="na-chip aktif" id="girisSekmeGiris" onclick="girisModuSec('giris')">Giriş yap</button>
+                    <button type="button" class="na-chip" id="girisSekmeKayit" onclick="girisModuSec('kayit')">Hesap oluştur</button>
+                </div>
+                <label for="girisEposta">E-posta</label>
+                <input type="email" id="girisEposta" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false">
+                <label for="girisSifre">Şifre</label>
+                <input type="password" id="girisSifre" autocomplete="current-password">
+                <div id="girisSifre2Alani" style="display:none;">
+                    <label for="girisSifre2">Şifre (tekrar)</label>
+                    <input type="password" id="girisSifre2" autocomplete="new-password">
+                </div>
+                <div id="girisHata" class="giris-hata"></div>
+                <button type="submit" class="btn btn-active giris-btn" id="girisBtn">Giriş yap</button>
+                <button type="button" class="giris-baglanti" id="girisUnuttum" onclick="sifreSifirla()">Şifremi unuttum</button>
+                <div class="giris-not">Her kullanıcının varlıkları kendine özeldir, başkaları göremez.<br>Hesabında istediğin kadar varlık paketi açabilirsin.</div>
+            </form>
+        </div>
+    </div>
+
 
     <!-- Aşağı Çekince Yenileme Göstergesi -->
     <div id="pullToRefreshIndicator">🔄</div>
@@ -934,7 +1036,7 @@
         <button class="side-menu-item page-nav-btn" id="navAlarm" onclick="sayfaDegistir('alarm'); menuKapat();">📢 Alarm</button>
         <button class="side-menu-item page-nav-btn" id="navHesap" onclick="hesapMakinesiAc(); menuKapat();">🧮 Hesap Makinesi</button>
         <div class="side-menu-divider"></div>
-        <button class="side-menu-item" onclick="sahipModalAc(); menuKapat();">👤 Varlık Sahibi: <span id="sahipMenuAdi" style="color:var(--accent-color); font-weight:700;">Benim Varlığım</span></button>
+        <button class="side-menu-item" onclick="sahipModalAc(); menuKapat();">📦 Paket: <span id="sahipMenuAdi" style="color:var(--accent-color); font-weight:700;">Benim Varlığım</span></button>
         <div class="side-menu-divider"></div>
         <button class="side-menu-item" onclick="tamYedekIndir(); menuKapat();" title="Tüm verileri yedekle">💾 Yedekle</button>
         <button class="side-menu-item" onclick="document.getElementById('tamYedekDosya').click();" title="Yedekten geri yükle">📂 Geri Yükle</button>
@@ -943,13 +1045,16 @@
         <button class="side-menu-item" id="themeBtn" onclick="temaDegistir()">☀️ Açık</button>
         <div class="side-menu-divider"></div>
         <div id="bulutDurumu" class="side-menu-durum"></div>
+        <div class="side-menu-divider"></div>
+        <div class="side-menu-hesap" id="menuHesapEposta"></div>
+        <button class="side-menu-item" onclick="cikisYap()">🚪 Çıkış yap</button>
     </div>
 
     <div class="header">
         <div class="logo-area">
             <span class="logo-main">Kasam</span>
         </div>
-        <button class="sahip-pill" id="sahipHeaderAdi" onclick="sahipModalAc()" title="Varlık hesabını değiştir">
+        <button class="sahip-pill" id="sahipHeaderAdi" onclick="sahipModalAc()" title="Varlık paketini değiştir">
             <span class="sahip-avatar" id="sahipAvatar">BV</span>
             <span class="sahip-pill-isim" id="sahipHeaderIsim">Benim Varlığım</span>
             <span class="sahip-pill-ok">▾</span>
@@ -1253,7 +1358,7 @@
                     </div>
                     <div class="gecmis-ozet-satir">
                         <div id="varlikGecmisOzet" class="gecmis-ozet"></div>
-                        <button class="btn-refresh gecmis-indir" onclick="gecmisExcelIndir('varlik', this)" title="Bu hesabın tüm varlık kayıtlarını Excel dosyası olarak indir">⬇️ Excel</button>
+                        <button class="btn-refresh gecmis-indir" onclick="gecmisExcelIndir('varlik', this)" title="Bu paketin tüm varlık kayıtlarını Excel dosyası olarak indir">⬇️ Excel</button>
                     </div>
                     <div id="varlikGecmisListesi" class="list-container"></div>
                 </div>
@@ -1402,12 +1507,13 @@
 
     <!-- VARLIK SAHİBİ MODALİ -->
     <div id="sahipModal" class="modal" style="max-width: 340px;">
-        <h3 style="margin-top: 0; font-size: 16px;">👤 Varlık Sahipleri</h3>
+        <h3 style="margin-top: 0; font-size: 16px;">📦 Varlık Paketlerim</h3>
+        <div style="font-size: 12px; color: var(--text-muted); line-height: 1.4;">Her paketin varlıkları, hedefleri ve geçmişi ayrı tutulur (ör. kendi birikimin, annenin altınları).</div>
         <div id="sahipListesiKapsayici" style="margin: 10px 0 14px 0; max-height: 300px; overflow-y: auto;"></div>
 
-        <label style="font-size: 12px; color: var(--text-muted);">Yeni Sahip Ekle:</label>
+        <label style="font-size: 12px; color: var(--text-muted);">Yeni paket ekle:</label>
         <div style="display:flex; gap:8px;">
-            <input type="text" id="sahipYeniIsim" placeholder="Örn: Annem" style="flex:1; margin:6px 0;">
+            <input type="text" id="sahipYeniIsim" placeholder="Örn: Annem, Emeklilik" style="flex:1; margin:6px 0;">
             <button class="btn btn-active" onclick="sahipEkle()" style="padding: 0 16px; font-size: 13px; flex-shrink:0;">Ekle</button>
         </div>
 
@@ -1849,7 +1955,7 @@
                         ${sahiplerListesi.length > 1 ? `<button class="sahip-listesi-aksiyon sil" onclick="event.stopPropagation(); sahipSil('${esc(s.id)}')" title="Sil">&#128465;&#65039;</button>` : ''}
                     </div>
                 </div>
-            `).join('') + `<div style="font-size:11px; color:var(--text-muted); margin-top:4px;">☁️ Hesaplar tüm cihazlarınızda ortak görünür.</div>`;
+            `).join('') + `<div style="font-size:11px; color:var(--text-muted); margin-top:4px;">☁️ Paketlerin hesabına kayıtlı; giriş yaptığın her cihazda görünür.</div>`;
         }
 
         function sahipIdUret() {
@@ -1890,7 +1996,7 @@
             if (sahiplerListesi.length <= 1) return;
             const sahip = sahiplerListesi.find(s => s.id === id);
             if (!sahip) return;
-            if (!confirm(`"${sahip.isim}" adlı sahibi ve tüm yatırım/hedef verilerini silmek istediğinize emin misiniz? Bu işlem geri alınamaz.`)) return;
+            if (!confirm(`"${sahip.isim}" paketini ve içindeki tüm yatırım/hedef verilerini silmek istediğinize emin misiniz? Bu işlem geri alınamaz.`)) return;
 
             localStorage.removeItem(id === 'default' ? 'kasam_portfoy' : ('kasam_portfoy__' + id));
             localStorage.removeItem(id === 'default' ? 'kasam_hedefler' : ('kasam_hedefler__' + id));
@@ -1971,6 +2077,176 @@
         }
 
         // YAN MENÜ
+        // ===== OTURUM =====
+        // Bir cihazda başka biri giriş yaparsa önceki kişinin telefondaki kopyası silinir
+        // (yoksa uygulama onu yeni hesabın bulutuna yazardı). Fiyatlar ve görünüm tercihleri kalır.
+        const KULLANICI_YEREL_ANAHTARLARI = /^kasam_(portfoy|hedefler|alarmlar|sahipler|aktif_sahip|varlik_gecmisi|goc_varlik|son_varlik_kayit|ne_alirim)/;
+        function yerelKullaniciVerisiniTemizle() {
+            const silinecek = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (k && KULLANICI_YEREL_ANAHTARLARI.test(k)) silinecek.push(k);
+            }
+            silinecek.forEach(k => localStorage.removeItem(k));
+        }
+        // yerelKalsin: girişten önce kullanılmış cihazdaki veriler (eski ortak veriler) bu kişiye ait
+        // (yönetici olup taşımayı seçti); telefonda olup buluta hiç gitmemiş kayıtlar da kaybolmasın
+        function yerelKullaniciVerisiniHazirla(uid, yerelKalsin) {
+            if (localStorage.getItem('kasam_son_uid') !== uid) {
+                if (!yerelKalsin) yerelKullaniciVerisiniTemizle();
+                localStorage.setItem('kasam_son_uid', uid);
+            }
+        }
+        function zamanAsimiyla(soz, ms, varsayilan) {
+            return Promise.race([soz, new Promise(coz => setTimeout(() => coz(varsayilan), ms))]);
+        }
+
+        let uygulamaBasladi = false;
+        window.yoneticiMi = false;
+        function girisEkraniDurum(durum, mesaj) {
+            const ekran = document.getElementById('girisEkrani');
+            if (durum === 'kapali') { ekran.style.display = 'none'; return; }
+            ekran.style.display = 'flex';
+            const yukleniyor = document.getElementById('girisYukleniyor');
+            yukleniyor.style.display = durum === 'form' ? 'none' : 'block';
+            yukleniyor.innerText = mesaj || 'Yükleniyor…';
+            document.getElementById('girisFormu').style.display = durum === 'form' ? 'block' : 'none';
+        }
+        function oturumuBaslat() {
+            girisEkraniDurum('yukleniyor');
+            auth.onAuthStateChanged(async kullanici => {
+                if (!kullanici) {
+                    window.aktifKullaniciUid = null;
+                    if (uygulamaBasladi) { location.reload(); return; }
+                    girisModuSec(girisModu);
+                    girisEkraniDurum('form');
+                    return;
+                }
+                if (uygulamaBasladi) return;
+                uygulamaBasladi = true;
+                window.aktifKullaniciUid = kullanici.uid;
+                document.getElementById('menuHesapEposta').innerText = '👤 ' + (kullanici.email || '');
+                const sonUid = localStorage.getItem('kasam_son_uid');
+                if (sonUid === kullanici.uid) {
+                    // Bu cihazda zaten bu hesap açık: beklemeden başla (internet yoksa da çalışır)
+                    girisEkraniDurum('kapali');
+                    uygulamayiBaslat();
+                    yonetimiHazirla(kullanici).then(r => { if (r.tasimaYapildi) hafizadanVeriYukle(); });
+                    return;
+                }
+                // Bu cihazda bu hesapla ilk açılış: önce yönetim/taşıma (en fazla 20 sn beklenir)
+                girisEkraniDurum('yukleniyor', 'Hesabın hazırlanıyor…');
+                const r = await zamanAsimiyla(yonetimiHazirla(kullanici), 20000, {});
+                yerelKullaniciVerisiniHazirla(kullanici.uid, !sonUid && !!r.eskiVerilerBenim);
+                girisEkraniDurum('kapali');
+                uygulamayiBaslat();
+            });
+        }
+        // İlk giriş yapan kişi yönetici olur; giriş sisteminden önceki verileri isterse kendi hesabına taşır.
+        // Yönetici ayrıca ortak fiyat geçmişinden kayıt silebilir.
+        async function yonetimiHazirla(kullanici) {
+            const sonuc = { eskiVerilerBenim: false, tasimaYapildi: false };
+            try {
+                const ref = db.collection('ayarlar').doc('yonetim');
+                let yonetim = await ref.get();
+                if (!yonetim.exists) {
+                    const eskiVar = await window.eskiVeriVarMi();
+                    const tasi = eskiVar && confirm('Kasam\'a ilk giriş yapan sensin.\n\nGiriş sistemi gelmeden önce uygulamaya girilmiş varlıklar, paketler, hedefler, alarmlar ve varlık geçmişi var. Bunlar senin hesabına taşınsın mı?\n\nTaşımak için Tamam, boş başlamak için İptal.');
+                    const yonetici = await window.yoneticiOlmayiDene(kullanici);
+                    if (yonetici && tasi) await db.collection('kullanicilar').doc(kullanici.uid).set({ eposta: kullanici.email || '', tasimaIstendi: true, tasimaTamam: false }, { merge: true });
+                    yonetim = await ref.get();
+                }
+                window.yoneticiMi = yonetim.exists && yonetim.data().sahipUid === kullanici.uid;
+                if (window.yoneticiMi) {
+                    const kayit = await db.collection('kullanicilar').doc(kullanici.uid).get();
+                    sonuc.eskiVerilerBenim = kayit.exists && !!kayit.data().tasimaIstendi;
+                    // Taşıma yarıda kaldıysa (ör. bağlantı koptu) her girişte tamamlanmaya çalışılır
+                    if (sonuc.eskiVerilerBenim && !kayit.data().tasimaTamam) {
+                        girisEkraniDurum('yukleniyor', 'Eski veriler hesabına taşınıyor…');
+                        await window.eskiVerileriTasi(kullanici.uid);
+                        await db.collection('kullanicilar').doc(kullanici.uid).set({ tasimaTamam: true, tasimaZamani: new Date().toISOString() }, { merge: true });
+                        sonuc.tasimaYapildi = true;
+                    }
+                }
+            } catch (e) {
+                console.warn('Yönetim bilgisi alınamadı:', e);
+                bulutHatasi(e);
+            }
+            return sonuc;
+        }
+
+        let girisModu = 'giris';
+        function girisModuSec(mod) {
+            girisModu = mod;
+            const kayit = mod === 'kayit';
+            document.getElementById('girisSekmeGiris').classList.toggle('aktif', !kayit);
+            document.getElementById('girisSekmeKayit').classList.toggle('aktif', kayit);
+            document.getElementById('girisSifre2Alani').style.display = kayit ? 'block' : 'none';
+            document.getElementById('girisUnuttum').style.display = kayit ? 'none' : 'block';
+            document.getElementById('girisSifre').autocomplete = kayit ? 'new-password' : 'current-password';
+            document.getElementById('girisBtn').innerText = kayit ? 'Hesap oluştur' : 'Giriş yap';
+            girisMesaji('');
+        }
+        function girisMesaji(metin, bilgi) {
+            const el = document.getElementById('girisHata');
+            el.innerText = metin;
+            el.classList.toggle('bilgi', !!bilgi);
+        }
+        function girisHataMetni(e) {
+            const kod = (e && e.code) || '';
+            const metinler = {
+                'auth/invalid-email': 'E-posta adresi geçersiz.',
+                'auth/missing-email': 'E-posta adresini yazın.',
+                'auth/user-not-found': 'E-posta ya da şifre hatalı.',
+                'auth/wrong-password': 'E-posta ya da şifre hatalı.',
+                'auth/invalid-credential': 'E-posta ya da şifre hatalı.',
+                'auth/invalid-login-credentials': 'E-posta ya da şifre hatalı.',
+                'auth/email-already-in-use': 'Bu e-postayla zaten bir hesap var. "Giriş yap"ı seçin.',
+                'auth/weak-password': 'Şifre en az 6 karakter olmalı.',
+                'auth/missing-password': 'Şifreyi yazın.',
+                'auth/network-request-failed': 'İnternet bağlantısı yok. Bağlanıp tekrar deneyin.',
+                'auth/too-many-requests': 'Çok fazla deneme yapıldı. Biraz sonra tekrar deneyin.',
+                'auth/operation-not-allowed': 'E-postayla giriş henüz açılmamış (Firebase konsolu → Authentication → E-posta/Şifre).',
+                'auth/user-disabled': 'Bu hesap kapatılmış.'
+            };
+            return metinler[kod] || ('Olmadı: ' + (kod || (e && e.message) || e));
+        }
+        async function girisFormuGonder() {
+            const eposta = document.getElementById('girisEposta').value.trim();
+            const sifre = document.getElementById('girisSifre').value;
+            if (!eposta) { girisMesaji('E-posta adresini yazın.'); return; }
+            if (sifre.length < 6) { girisMesaji('Şifre en az 6 karakter olmalı.'); return; }
+            if (girisModu === 'kayit' && sifre !== document.getElementById('girisSifre2').value) { girisMesaji('Şifreler aynı değil.'); return; }
+            const btn = document.getElementById('girisBtn');
+            const eski = btn.innerText;
+            btn.disabled = true; btn.innerText = '⏳';
+            girisMesaji('');
+            try {
+                if (girisModu === 'kayit') await auth.createUserWithEmailAndPassword(eposta, sifre);
+                else await auth.signInWithEmailAndPassword(eposta, sifre);
+                // Devamını oturum dinleyicisi yapar
+            } catch (e) {
+                girisMesaji(girisHataMetni(e));
+            } finally {
+                btn.disabled = false; btn.innerText = eski;
+            }
+        }
+        async function sifreSifirla() {
+            const eposta = document.getElementById('girisEposta').value.trim();
+            if (!eposta) { girisMesaji('Önce e-posta adresini yazın, sonra "Şifremi unuttum"a dokunun.'); return; }
+            try {
+                await auth.sendPasswordResetEmail(eposta);
+                girisMesaji('Şifre yenileme bağlantısı e-postana gönderildi (gereksiz/spam klasörüne de bak).', true);
+            } catch (e) { girisMesaji(girisHataMetni(e)); }
+        }
+        async function cikisYap() {
+            if (!confirm('Çıkış yapılsın mı? Verilerin hesabında kalır; tekrar giriş yapınca gelir.')) return;
+            yerelKullaniciVerisiniTemizle();
+            localStorage.removeItem('kasam_son_uid');
+            try { await auth.signOut(); } catch (e) {}
+            location.reload();
+        }
+
         // Piyasa paneli katlanabilir; tercih cihazda saklanır
         function fiyatPaneliAcKapat(durum) {
             const liste = document.getElementById('fiyatListesi');
@@ -3661,7 +3937,9 @@
 
         // Tek bir fiyat geçmişi kaydını sil
         async function fiyatGecmisiSil(zamanStr) {
-            if (!confirm('Bu kaydı silmek istediğinize emin misiniz?')) return;
+            // Fiyat geçmişi tüm kullanıcılar için ortak: yalnızca yönetici (ilk giriş yapan) silebilir
+            if (!window.yoneticiMi) { alert('Fiyat geçmişi tüm kullanıcılar için ortak olduğundan yalnızca yönetici silebilir.'); return; }
+            if (!confirm('Bu kaydı silmek istediğinize emin misiniz? Fiyat geçmişi ortak olduğundan kayıt herkesten silinir.')) return;
 
             fiyatGecmisi = fiyatGecmisi.filter(k => k.zaman !== zamanStr);
             gecmisYerelKaydet("kasam_fiyat_gecmisi", fiyatGecmisi);
@@ -4178,7 +4456,7 @@
                             <div class="item-details-title">${saatMetni(kayit.zaman)}</div>
                             <div class="item-details-sub">${kayitTuruMetni(kayit)} kayıt</div>
                         </div>
-                        <button class="btn-action" onclick="fiyatGecmisiSil('${kayit.zaman}')" style="color: var(--red);" title="Sil">🗑️</button>
+                        ${window.yoneticiMi ? `<button class="btn-action" onclick="fiyatGecmisiSil('${kayit.zaman}')" style="color: var(--red);" title="Sil">🗑️</button>` : ''}
                     </div>
                     <div style="font-size:12px; display:flex; flex-direction:column; gap:3px; padding-left:2px;">
                         ${satirlar}
@@ -6573,27 +6851,25 @@
             }
         }
 
-        // BAŞLANGIÇ
+        // BAŞLANGIÇ: önce oturum belli olur, uygulama giriş yapılınca başlar
         temaYukle();
         try { if (localStorage.getItem('kasam_fiyat_paneli_kapali')) fiyatPaneliAcKapat(true); } catch (e) {}
         fiyatlariEkranaYaz();
+        oturumuBaslat();
 
-        if (window.firestoreHazir) {
+        function uygulamayiBaslat() {
             hafizadanVeriYukle();
-        } else {
-            document.addEventListener('firestoreHazir', hafizadanVeriYukle);
+            canliFiyatlariYukle().then(async () => {
+                // Fiyat ve varlik gecmisini paralel yukle
+                await Promise.all([fiyatGecmisiniYukle(), varlikGecmisiniYukle()]);
+                // Değişim yüzdelerini güncelle
+                degisimYuzdeleriniGuncelle();
+                // Gecmis yuklendikten sonra ilk degisim kontrolu (uygulama acilisinda)
+                fiyatDegisimKontrolEt();
+                varlikDegisimKontrolEt();
+            });
+            setInterval(canliFiyatlariYukle, 120000);
         }
-
-        canliFiyatlariYukle().then(async () => {
-            // Fiyat ve varlik gecmisini paralel yukle
-            await Promise.all([fiyatGecmisiniYukle(), varlikGecmisiniYukle()]);
-            // Değişim yüzdelerini güncelle
-            degisimYuzdeleriniGuncelle();
-            // Gecmis yuklendikten sonra ilk degisim kontrolu (uygulama acilisinda)
-            fiyatDegisimKontrolEt();
-            varlikDegisimKontrolEt();
-        });
-        setInterval(canliFiyatlariYukle, 120000);
         async function varlikGecmisiniSil(zaman) {
             if (!confirm("Bu geçmiş kaydını silmek istediğinize emin misiniz?")) return;
             const koleksiyon = sahipKoleksiyonAdi('varlikGunluk');

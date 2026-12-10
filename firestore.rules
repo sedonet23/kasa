@@ -1,0 +1,78 @@
+rules_version = '2';
+
+// Kasam Firestore kuralları
+// Firebase konsolu → Firestore Database → Rules sekmesine bu dosyanın tamamını yapıştırıp Publish'e basın.
+//
+// • Her kullanıcının varlıkları, paketleri, hedefleri, alarmları ve varlık geçmişi
+//   kullanicilar/{uid}/... altındadır; yalnızca o kullanıcı okuyup yazabilir.
+// • Fiyat geçmişi (fiyatGunluk) herkes için ortaktır: giriş yapan herkes okur ve yeni kayıt ekler;
+//   var olan kayıtları silmek/değiştirmek yalnızca yöneticiye ve fiyat kaydediciye açıktır.
+// • Yönetici: uygulamaya ilk giriş yapan kişi (ayarlar/yonetim dokümanı bir kez yazılır).
+// • Giriş sisteminden önceki ortak veriler (kökteki portfoy, hedefler...) yalnızca okunabilir:
+//   yönetici belirlenene kadar giriş yapan herkes, sonra yalnızca yönetici (verileri taşımak için).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function girisli() {
+      return request.auth != null;
+    }
+    // Cloudflare'deki fiyat kaydedici Worker'ın hesabı
+    function kaydedici() {
+      return girisli() && request.auth.token.email == 'kaydedici@kasa-9ed57.firebaseapp.com';
+    }
+    function yonetimVar() {
+      return exists(/databases/$(database)/documents/ayarlar/yonetim);
+    }
+    function yonetici() {
+      return girisli() && yonetimVar()
+        && get(/databases/$(database)/documents/ayarlar/yonetim).data.sahipUid == request.auth.uid;
+    }
+    function eskiKoleksiyon(k) {
+      return k in ['portfoy', 'hedefler', 'alarmlar', 'varlikGunluk', 'varlikGecmisi', 'ayarlar']
+        || k.matches('^(portfoy|hedefler|varlikGunluk|varlikGecmisi)_.+$');
+    }
+
+    // Kişisel veriler
+    match /kullanicilar/{uid} {
+      allow read, write: if girisli() && request.auth.uid == uid;
+      match /{belge=**} {
+        allow read, write: if girisli() && request.auth.uid == uid;
+      }
+    }
+
+    // Ortak fiyat geçmişi: gün başına bir doküman, kayitlar dizisi
+    match /fiyatGunluk/{gun} {
+      allow read, create: if girisli();
+      allow update: if kaydedici() || yonetici()
+        || (girisli()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['gun', 'kayitlar'])
+            && request.resource.data.kayitlar.hasAll(resource.data.get('kayitlar', [])));
+      allow delete: if yonetici();
+    }
+
+    // Eski biçimdeki fiyat geçmişi (yalnızca okunur)
+    match /fiyatGecmisi/{belge} {
+      allow read: if girisli();
+      allow write: if yonetici();
+    }
+
+    // Fiyat kaydedicinin nabzı
+    match /ayarlar/kaydedici {
+      allow read: if girisli();
+      allow write: if kaydedici() || yonetici();
+    }
+
+    // Yönetici kaydı: yalnızca bir kez, kişi kendini yazabilir
+    match /ayarlar/yonetim {
+      allow read: if girisli();
+      allow create: if girisli() && request.resource.data.sahipUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // Giriş sisteminden önceki ortak veriler: yalnızca okuma
+    match /{koleksiyon}/{belge} {
+      allow read: if girisli() && eskiKoleksiyon(koleksiyon) && (!yonetimVar() || yonetici());
+    }
+  }
+}
