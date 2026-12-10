@@ -262,6 +262,10 @@
             -webkit-user-select: none;
             user-select: none;
             transition: background-color 0.3s, color 0.3s;
+            /* Rakamlar eşit genişlikte: fiyatlar alt alta hizalı, yenilenirken yazı oynamaz */
+            font-variant-numeric: tabular-nums;
+            /* Alt sekme çubuğu içeriği örtmesin */
+            padding-bottom: calc(86px + env(safe-area-inset-bottom));
         }
 
         .header {
@@ -275,6 +279,50 @@
         }
 
         .logo-area { display: flex; align-items: center; gap: 8px; }
+
+        /* Hesap seçici: baş harfli düğme */
+        .sahip-pill { display: flex; align-items: center; gap: 8px; max-width: 62vw; padding: 4px 12px 4px 4px; border: 1px solid var(--border); border-radius: 22px; background: var(--card-bg); color: var(--text-color); font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; }
+        .sahip-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--accent-color); color: #111; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .sahip-pill-isim { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .sahip-pill-ok { color: var(--text-muted); font-size: 11px; }
+
+        /* Alt sekme çubuğu */
+        .alt-sekme { position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; display: flex; justify-content: center; background: var(--card-bg); border-top: 1px solid var(--border); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); box-shadow: 0 -4px 18px rgba(0,0,0,0.25); }
+        .alt-sekme-btn { flex: 1; max-width: 140px; position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 5px 2px; background: none; border: none; border-radius: 12px; color: var(--text-muted); font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; }
+        .alt-sekme-ikon { font-size: 20px; line-height: 1; filter: grayscale(0.7); opacity: 0.75; }
+        .alt-sekme .alt-sekme-btn.btn-active { background: rgba(255, 204, 0, 0.12); color: var(--accent-color) !important; border-color: transparent; }
+        .alt-sekme .alt-sekme-btn.btn-active .alt-sekme-ikon { filter: none; opacity: 1; }
+        .alt-sekme-nokta { display: none; position: absolute; top: 3px; right: calc(50% - 16px); width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+
+        /* Toplam varlık kartı */
+        .varlik-kart { background: var(--card-bg); border: 1px solid var(--border); border-radius: 18px; padding: 18px 18px 14px; margin-bottom: 16px; }
+        .varlik-kart-ust { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .varlik-kart-etiket { font-size: 12px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); }
+        .varlik-kart-hesap { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .varlik-kart-deger { font-size: 34px; font-weight: 800; margin: 6px 0 4px; color: var(--text-color); letter-spacing: -0.5px; }
+        .varlik-kart-gun { font-size: 13px; font-weight: 700; min-height: 18px; }
+        .varlik-kart-gun.yukseldi { color: var(--green); }
+        .varlik-kart-gun.dustu { color: var(--red); }
+        .varlik-kart-gun.sabit { color: var(--text-muted); font-weight: 500; }
+        .varlik-kart-alt { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+        .varlik-kart-alt div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+        .varlik-kart-alt span { font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-muted); }
+        .varlik-kart-alt b { font-size: 14px; overflow-wrap: anywhere; }
+
+        /* Piyasa paneli başlığı ve mini grafik */
+        .panel-baslik { background: none; border: none; padding: 0; color: var(--text-color); font-size: 14px; font-weight: bold; cursor: pointer; font-family: inherit; display: flex; align-items: center; gap: 6px; }
+        #fiyatPaneliOk { color: var(--accent-color); width: 12px; display: inline-block; }
+        .fiyat-zamani { font-size: 11px; color: var(--text-muted); margin: -6px 0 10px; }
+        .spark-col { margin-left: auto; align-items: flex-end !important; min-width: 62px; }
+        .spark { width: 60px; height: 22px; display: block; overflow: visible; }
+        .spark-col .price-change { min-width: 0; min-height: 13px; margin-left: 0; }
+
+        /* İşlem ayrıntısındaki düğmeler */
+        .detay-aksiyonlar { display: flex; gap: 8px; margin-top: 14px; }
+        .detay-aksiyonlar button { flex: 1; padding: 10px 6px; border-radius: 10px; border: 1px solid var(--border); background: var(--card-bg); color: var(--text-color); font-size: 13px; font-weight: bold; cursor: pointer; font-family: inherit; }
+        .detay-aksiyonlar .birincil { background: var(--accent-color); border-color: var(--accent-color); color: #111; }
+        .detay-aksiyonlar .tehlike { color: var(--red); }
+        .islem-rozet { display: inline-block; font-size: 10px; font-weight: bold; letter-spacing: 0.5px; padding: 1px 6px; border-radius: 6px; background: var(--panel-bg); color: var(--text-muted); margin-right: 6px; vertical-align: 2px; }
         .logo-main { font-size: 22px; font-weight: bold; color: var(--accent-color); }
         .logo-sub { color: var(--text-muted); font-size: 13px; }
 
@@ -409,6 +457,7 @@
         }
 
         .price-list { display: flex; flex-direction: column; gap: 8px; }
+        .price-list.kapali { display: none; }
         .price-row { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; display: flex; align-items: center; gap: 8px; cursor: pointer; transition: background 0.15s; }
         .price-row:hover { background: var(--panel-bg); }
         .price-row-icon { width: 32px; height: 32px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; }
@@ -416,11 +465,12 @@
         .price-row-cols { display: flex; gap: 12px; align-items: center; flex: 1; }
         .price-col-item { display: flex; flex-direction: column; align-items: center; gap: 1px; }
         .price-col-label { font-size: 9px; color: var(--text-muted); }
-        .price-col-sell { font-size: 13px; font-weight: bold; color: var(--accent-color); }
-        .price-col-buy { font-size: 13px; font-weight: bold; color: var(--green); }
+        /* Alış ve satış nötr renkte; yeşil/kırmızı yalnızca yükseliş-düşüş ve kâr-zarar için */
+        .price-col-sell { font-size: 13px; font-weight: bold; color: var(--text-color); }
+        .price-col-buy { font-size: 13px; font-weight: bold; color: var(--text-color); }
         .price-change { font-size: 10px; font-weight: bold; min-width: 50px; text-align: right; margin-left: auto; white-space: nowrap; }
-        .price-change.yukseldi { color: #22c55e; }
-        .price-change.dustu { color: #ef4444; }
+        .price-change.yukseldi { color: var(--green); }
+        .price-change.dustu { color: var(--red); }
         .price-change.sabit { color: var(--text-muted); }
 
         /* Altın Detay Sayfası */
@@ -505,6 +555,7 @@
         .item-cost-profit { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
         .btn-action { background: transparent; border: none; cursor: pointer; font-size: 15px; padding: 4px; }
 
+        .prices-header .btn-refresh { padding: 6px 11px; font-size: 14px; border-radius: 8px; margin-left: 0; }
         .btn-refresh {
             background: var(--panel-bg);
             border: 1px solid var(--border);
@@ -699,25 +750,6 @@
         .detay-kart-label { font-size: 10px; color: var(--text-muted); margin-bottom: 4px; }
         .detay-kart-deger { font-size: 15px; font-weight: bold; }
 
-        #fiyatListesi {
-    display: grid !important;
-    grid-template-columns: 2fr 1fr 1fr; /* İsim - Fiyat - Yüzde */
-    align-items: center;
-    gap: 5px;
-    width: 100%;
-}
-.fiyat-satiri {
-    display: contents; /* Grid yapısını korur */
-    cursor: pointer;
-}
-.fiyat-satiri > div {
-    padding: 5px 5px;
-    white-space: nowrap;
-    overflow: hidden;
-}
-.fiyat-satiri > div:nth-child(2) { text-align: right; } /* Fiyat sağa */
-.fiyat-satiri > div:nth-child(3) { text-align: right; font-weight: bold; } /* Yüzde sağa */
-
         /* ===== SAHİP SEÇİCİ ===== */
         .sahip-secici-btn {
             display: flex;
@@ -760,8 +792,8 @@
         .na-mod-btn.aktif { background: var(--card-bg); color: var(--text-color); box-shadow: 0 1px 4px rgba(0,0,0,0.25); }
         .na-aciklama { font-size: 13px; color: var(--text-muted); line-height: 1.45; margin: 0 2px 12px; }
         .na-chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-        .na-chip { padding: 8px 14px; border: 1px solid var(--border); border-radius: 20px; background: var(--card-bg); color: var(--text-color); font-size: 13px; font-weight: bold; cursor: pointer; font-family: inherit; }
-        .na-chip.aktif { border-color: var(--accent-color); color: var(--accent-color); background: rgba(255, 204, 0, 0.08); }
+        .na-chip { padding: 8px 14px; border: 1px solid var(--border); border-radius: 20px; background: var(--panel-bg); color: var(--text-color); font-size: 13px; font-weight: bold; cursor: pointer; font-family: inherit; transition: all 0.2s; }
+        .na-chip.aktif { border-color: var(--accent-color); color: #000; background: var(--accent-color); }
         .na-bolum-baslik { font-size: 11px; font-weight: bold; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-muted); margin: 4px 2px 8px; }
         .na-giris-satir { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
         .na-giris-satir input { flex: 1; min-width: 0; margin: 0; padding: 14px; font-size: 26px; font-weight: bold; text-align: center; border: 1px solid var(--accent-color); border-radius: 14px; background: var(--input-bg); color: var(--text-color); }
@@ -798,8 +830,7 @@
             font-size: 14px;
             cursor: pointer;
         }
-        .hesap-toggle-btn.aktif-mavi { border-color: #3b82f6; color: #3b82f6; background: rgba(59,130,246,0.08); }
-        .hesap-toggle-btn.aktif-kirmizi { border-color: var(--red); color: var(--red); background: rgba(255,77,77,0.08); }
+        .hesap-toggle-btn.aktif-mavi, .hesap-toggle-btn.aktif-kirmizi { border-color: var(--accent-color); color: #000; background: var(--accent-color); }
         .hesap-satir { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
         .hesap-satir input[type="number"] {
             width: 80px;
@@ -858,15 +889,16 @@
             font-size: 14px;
             cursor: pointer;
         }
-        .hesap-islem-btn.aktif { background: var(--red); color: #fff; }
+        .hesap-islem-btn.aktif { background: var(--accent-color); color: #000; }
         .hesap-sonuc-box {
-            background: var(--red);
-            color: #fff;
+            background: var(--card-bg);
+            border: 1px solid var(--accent-color);
+            color: var(--text-color);
             border-radius: 12px;
             padding: 18px;
             text-align: center;
         }
-        .hesap-sonuc-label { font-size: 12px; font-weight: 700; letter-spacing: 0.5px; opacity: 0.9; margin-bottom: 6px; }
+        .hesap-sonuc-label { font-size: 12px; font-weight: 700; letter-spacing: 0.5px; color: var(--accent-color); margin-bottom: 6px; }
         .hesap-sonuc-deger { font-size: 30px; font-weight: 800; }
     </style>
 </head>
@@ -887,7 +919,7 @@
         </div>
         <button class="side-menu-item page-nav-btn" id="navHedef" onclick="sayfaDegistir('hedef'); menuKapat();">🎯 Hedef</button>
         <button class="side-menu-item page-nav-btn" id="navAlarm" onclick="sayfaDegistir('alarm'); menuKapat();">📢 Alarm</button>
-        <button class="side-menu-item page-nav-btn" id="navHesap" onclick="sayfaDegistir('hesap'); menuKapat();">🛒 Ne Alırım? · Hesaplama</button>
+        <button class="side-menu-item page-nav-btn" id="navHesap" onclick="hesapMakinesiAc(); menuKapat();">🧮 Hesap Makinesi</button>
         <div class="side-menu-divider"></div>
         <button class="side-menu-item" onclick="sahipModalAc(); menuKapat();">👤 Varlık Sahibi: <span id="sahipMenuAdi" style="color:var(--accent-color); font-weight:700;">Benim Varlığım</span></button>
         <div class="side-menu-divider"></div>
@@ -902,32 +934,54 @@
 
     <div class="header">
         <div class="logo-area">
-            <button class="hamburger-btn" onclick="menuAc()" title="Menü">☰</button>
             <span class="logo-main">Kasam</span>
-            <span class="logo-sub" id="sahipHeaderAdi" onclick="sahipModalAc()" style="cursor:pointer; text-decoration:underline dotted;" title="Varlık sahibini değiştir">Benim Varlığım ▾</span>
         </div>
-        <div class="nav-buttons" style="width: 100%;">
-            <button class="btn btn-active page-nav-btn" id="navYatirim" onclick="sayfaDegistir('yatirim')">💎 Yatırım</button>
-            <button class="btn page-nav-btn" id="navDoviz" onclick="sayfaDegistir('doviz')">💱 Döviz</button>
-            <button class="btn page-nav-btn" id="navButce" onclick="sayfaDegistir('butce')">📈 Grafik</button>
-        </div>
+        <button class="sahip-pill" id="sahipHeaderAdi" onclick="sahipModalAc()" title="Varlık hesabını değiştir">
+            <span class="sahip-avatar" id="sahipAvatar">BV</span>
+            <span class="sahip-pill-isim" id="sahipHeaderIsim">Benim Varlığım</span>
+            <span class="sahip-pill-ok">▾</span>
+        </button>
     </div>
+
+    <!-- Alt sekme çubuğu (başparmakla erişim) -->
+    <nav class="alt-sekme" id="altSekme">
+        <button class="alt-sekme-btn page-nav-btn btn-active" id="navYatirim" onclick="sayfaDegistir('yatirim')"><span class="alt-sekme-ikon">💎</span><span>Yatırım</span></button>
+        <button class="alt-sekme-btn page-nav-btn" id="navDoviz" onclick="sayfaDegistir('doviz')"><span class="alt-sekme-ikon">💱</span><span>Döviz</span></button>
+        <button class="alt-sekme-btn page-nav-btn" id="navNeAlirim" onclick="neAlirimSekmesiAc()"><span class="alt-sekme-ikon">🛒</span><span>Ne Alırım</span></button>
+        <button class="alt-sekme-btn page-nav-btn" id="navButce" onclick="sayfaDegistir('butce')"><span class="alt-sekme-ikon">📈</span><span>Grafik</span></button>
+        <button class="alt-sekme-btn" id="navMenu" onclick="menuAc()"><span class="alt-sekme-ikon">☰</span><span>Menü</span><span class="alt-sekme-nokta" id="menuNokta"></span></button>
+    </nav>
 
     <div class="container">
 
         <!-- YATIRIM SAYFASI -->
         <div id="pageYatirim" class="page-section active-page">
+            <!-- Toplam varlık: ana ekranda ilk görülen -->
+            <div class="varlik-kart">
+                <div class="varlik-kart-ust">
+                    <span class="varlik-kart-etiket">Toplam varlık</span>
+                    <span class="varlik-kart-hesap" id="varlikKartHesap"></span>
+                </div>
+                <div class="varlik-kart-deger" id="totalValue">₺0</div>
+                <div class="varlik-kart-gun" id="varlikGunDegisim"></div>
+                <div class="varlik-kart-alt">
+                    <div><span>Maliyet</span><b id="totalCost">₺0</b></div>
+                    <div><span>Kâr / Zarar</span><b id="totalProfit">₺0</b></div>
+                    <div><span>Satış fiyatıyla</span><b id="totalValueSatis">₺0</b></div>
+                </div>
+            </div>
+
             <div class="prices-container">
                 <div class="prices-header">
-                    <div style="display: flex; align-items: center;">
-                        <span>📊 Finans Paneli</span>
-                        <button class="btn-refresh" onclick="canliFiyatlariYukle()">🔄 Güncelle</button>
-                        <button class="btn-refresh" onclick="fiyatAyarlariniAc()" style="color: var(--accent-color);">⚙️ Fiyatları Ayarla</button>
+                    <button class="panel-baslik" onclick="fiyatPaneliAcKapat()" title="Fiyatları gizle/göster"><span id="fiyatPaneliOk">▾</span> 📊 Piyasa</button>
+                    <div style="display:flex; align-items:center; gap:4px;">
+                        <button class="btn-refresh" onclick="canliFiyatlariYukle()" title="Güncelle">🔄</button>
+                        <button class="btn-refresh" onclick="fiyatAyarlariniAc()" title="Fiyatları elle ayarla">⚙️</button>
                     </div>
-                    <span id="updateTime" style="color: var(--accent-color);">Yükleniyor...</span>
                 </div>
+                <div id="updateTime" class="fiyat-zamani">Yükleniyor...</div>
 
-                <div class="price-list">
+                <div class="price-list" id="fiyatListesi">
 
                     <div class="price-row" onclick="altinDetayAc('gram24')">
                         <div class="price-row-icon">
@@ -937,7 +991,7 @@
                         <div class="price-row-cols">
                             <div class="price-col-item"><div class="price-col-label">Alış</div><div class="price-col-buy" id="p-gram24a">₺0</div></div>
                             <div class="price-col-item"><div class="price-col-label">Satış</div><div class="price-col-sell" id="p-gram24s">₺0</div></div>
-                            <div class="price-col-item"><div class="price-col-label">Değişim</div><div id="ch-gram24" class="price-change sabit">—</div></div>
+                            <div class="price-col-item spark-col"><svg class="spark" id="sp-gram24" viewBox="0 0 60 22" preserveAspectRatio="none" aria-hidden="true"></svg><div id="ch-gram24" class="price-change sabit"></div></div>
                         </div>
                     </div>
 
@@ -949,7 +1003,7 @@
                         <div class="price-row-cols">
                             <div class="price-col-item"><div class="price-col-label">Alış</div><div class="price-col-buy" id="p-gram24_1g_a">₺0</div></div>
                             <div class="price-col-item"><div class="price-col-label">Satış</div><div class="price-col-sell" id="p-gram24_1g_s">₺0</div></div>
-                            <div class="price-col-item"><div class="price-col-label">Değişim</div><div id="ch-gram24_1g" class="price-change sabit">—</div></div>
+                            <div class="price-col-item spark-col"><svg class="spark" id="sp-gram24_1g" viewBox="0 0 60 22" preserveAspectRatio="none" aria-hidden="true"></svg><div id="ch-gram24_1g" class="price-change sabit"></div></div>
                         </div>
                     </div>
 
@@ -961,7 +1015,7 @@
                         <div class="price-row-cols">
                             <div class="price-col-item"><div class="price-col-label">Alış</div><div class="price-col-buy" id="p-gram22a">₺0</div></div>
                             <div class="price-col-item"><div class="price-col-label">Satış</div><div class="price-col-sell" id="p-gram22s">₺0</div></div>
-                            <div class="price-col-item"><div class="price-col-label">Değişim</div><div id="ch-gram22" class="price-change sabit">—</div></div>
+                            <div class="price-col-item spark-col"><svg class="spark" id="sp-gram22" viewBox="0 0 60 22" preserveAspectRatio="none" aria-hidden="true"></svg><div id="ch-gram22" class="price-change sabit"></div></div>
                         </div>
                     </div>
 
@@ -973,7 +1027,7 @@
                         <div class="price-row-cols">
                             <div class="price-col-item"><div class="price-col-label">Alış</div><div class="price-col-buy" id="p-ceyreka">₺0</div></div>
                             <div class="price-col-item"><div class="price-col-label">Satış</div><div class="price-col-sell" id="p-ceyreks">₺0</div></div>
-                            <div class="price-col-item"><div class="price-col-label">Değişim</div><div id="ch-ceyrek" class="price-change sabit">—</div></div>
+                            <div class="price-col-item spark-col"><svg class="spark" id="sp-ceyrek" viewBox="0 0 60 22" preserveAspectRatio="none" aria-hidden="true"></svg><div id="ch-ceyrek" class="price-change sabit"></div></div>
                         </div>
                     </div>
 
@@ -985,7 +1039,7 @@
                         <div class="price-row-cols">
                             <div class="price-col-item"><div class="price-col-label">Alış</div><div class="price-col-buy" id="p-yarima">₺0</div></div>
                             <div class="price-col-item"><div class="price-col-label">Satış</div><div class="price-col-sell" id="p-yarims">₺0</div></div>
-                            <div class="price-col-item"><div class="price-col-label">Değişim</div><div id="ch-yarim" class="price-change sabit">—</div></div>
+                            <div class="price-col-item spark-col"><svg class="spark" id="sp-yarim" viewBox="0 0 60 22" preserveAspectRatio="none" aria-hidden="true"></svg><div id="ch-yarim" class="price-change sabit"></div></div>
                         </div>
                     </div>
 
@@ -997,7 +1051,7 @@
                         <div class="price-row-cols">
                             <div class="price-col-item"><div class="price-col-label">Alış</div><div class="price-col-buy" id="p-ataa">₺0</div></div>
                             <div class="price-col-item"><div class="price-col-label">Satış</div><div class="price-col-sell" id="p-atas">₺0</div></div>
-                            <div class="price-col-item"><div class="price-col-label">Değişim</div><div id="ch-ata" class="price-change sabit">—</div></div>
+                            <div class="price-col-item spark-col"><svg class="spark" id="sp-ata" viewBox="0 0 60 22" preserveAspectRatio="none" aria-hidden="true"></svg><div id="ch-ata" class="price-change sabit"></div></div>
                         </div>
                     </div>
 
@@ -1009,25 +1063,10 @@
                         <div class="price-row-cols">
                             <div class="price-col-item"><div class="price-col-label">Alış</div><div class="price-col-buy" id="p-gumusa">—</div></div>
                             <div class="price-col-item"><div class="price-col-label">Satış</div><div class="price-col-sell" id="p-gumuss">—</div></div>
-                            <div class="price-col-item"><div class="price-col-label">Değişim</div><div id="ch-gumus" class="price-change sabit">—</div></div>
+                            <div class="price-col-item spark-col"><svg class="spark" id="sp-gumus" viewBox="0 0 60 22" preserveAspectRatio="none" aria-hidden="true"></svg><div id="ch-gumus" class="price-change sabit"></div></div>
                         </div>
                     </div>
 
-                </div>
-            </div>
-
-            <div class="grid-summary">
-                <div class="summary-card">
-                    <div class="summary-title">Maliyet</div>
-                    <div class="summary-val" id="totalCost">₺0</div>
-                </div>
-                <div class="summary-card">
-                    <div class="summary-title">Değer</div>
-                    <div class="summary-val" id="totalValue">₺0</div>
-                </div>
-                <div class="summary-card">
-                    <div class="summary-title">Kâr/Zarar</div>
-                    <div class="summary-val" id="totalProfit" style="color: var(--green);">₺0</div>
                 </div>
             </div>
 
@@ -1593,8 +1632,9 @@
             <button class="btn-action" onclick="document.getElementById('detayModal').style.display='none'" style="font-size:18px; color:var(--text-muted);">&#10005;</button>
         </div>
         <div id="detayIcerik"></div>
-        <div style="margin-top:14px; display:flex; gap:8px;">
-            <button class="btn btn-active" onclick="document.getElementById('detayModal').style.display='none'" style="flex:1; font-size:13px;">Kapat</button>
+        <div class="detay-aksiyonlar" id="detayAksiyonlar"></div>
+        <div style="margin-top:10px; display:flex; gap:8px;">
+            <button class="btn" onclick="document.getElementById('detayModal').style.display='none'" style="flex:1; font-size:13px;">Kapat</button>
         </div>
     </div>
 
@@ -1727,11 +1767,20 @@
                 sahipBulutVerisiniUygula(veri);
             });
         }
+        function basHarfler(isim) {
+            const kelimeler = String(isim || '').trim().split(/\s+/).filter(Boolean);
+            const harfler = kelimeler.length > 1 ? kelimeler[0][0] + kelimeler[1][0] : (kelimeler[0] || '?').slice(0, 2);
+            return harfler.toLocaleUpperCase('tr-TR');
+        }
         function sahipBaslikGuncelle() {
             const sahip = aktifSahipBul();
             const isim = sahip ? sahip.isim : 'Benim Varlığım';
-            const headerEl = document.getElementById('sahipHeaderAdi');
-            if (headerEl) headerEl.innerText = isim + ' ▾';
+            const isimEl = document.getElementById('sahipHeaderIsim');
+            if (isimEl) isimEl.innerText = isim;
+            const avatarEl = document.getElementById('sahipAvatar');
+            if (avatarEl) avatarEl.innerText = basHarfler(isim);
+            const kartEl = document.getElementById('varlikKartHesap');
+            if (kartEl) kartEl.innerText = sahiplerListesi.length > 1 ? isim : '';
             const menuEl = document.getElementById('sahipMenuAdi');
             if (menuEl) menuEl.innerText = isim;
         }
@@ -1876,6 +1925,15 @@
         }
 
         // YAN MENÜ
+        // Piyasa paneli katlanabilir; tercih cihazda saklanır
+        function fiyatPaneliAcKapat(durum) {
+            const liste = document.getElementById('fiyatListesi');
+            const kapali = durum !== undefined ? !!durum : !liste.classList.contains('kapali');
+            liste.classList.toggle('kapali', kapali);
+            document.getElementById('fiyatPaneliOk').innerText = kapali ? '▸' : '▾';
+            try { localStorage.setItem('kasam_fiyat_paneli_kapali', kapali ? '1' : ''); } catch (e) {}
+        }
+
         function menuAc() {
             bulutDurumunuGoster();
             document.getElementById('sideMenu').classList.add('acik');
@@ -1921,6 +1979,7 @@
                 document.getElementById('pageAlarm').classList.add('active-page');
                 document.getElementById('navAlarm').classList.add('btn-active');
                 document.getElementById('navAlarm').innerText = '📢 Alarm'; // kırmızı noktayı temizle
+                document.getElementById('menuNokta').style.display = 'none';
                 alarmListesiniEkranaBas();
                 bildirimIzinKontrol();
             } else if (sayfaIsmi === 'doviz') {
@@ -1930,9 +1989,8 @@
                 dovizFiyatlariniYukle();
             } else if (sayfaIsmi === 'hesap') {
                 document.getElementById('pageHesap').classList.add('active-page');
-                document.getElementById('navHesap').classList.add('btn-active');
                 hesapEkraniGuncelle();
-                neAlirimAc();
+                neAlirimAc(); // hangi sekmenin açık olduğunu (ve alttaki/menüdeki vurguyu) o ayarlar
             }
 
             if (gecmiseEkle) {
@@ -2107,24 +2165,50 @@
                     }
                 }
 
-                if (!eskiFiyat || !guncelFiyat || eskiFiyat === 0) {
-                    el.textContent = '—';
+                const yuzde = (eskiFiyat > 0 && guncelFiyat > 0) ? ((guncelFiyat - eskiFiyat) / eskiFiyat) * 100 : null;
+                // Değişim yoksa yazı da yok; yalnızca gerçek hareket gösterilir
+                if (yuzde === null || Math.abs(yuzde) < 0.005) {
+                    el.textContent = '';
                     el.className = 'price-change sabit';
-                    continue;
-                }
-
-                const yuzde = ((guncelFiyat - eskiFiyat) / eskiFiyat) * 100;
-                const isaret = yuzde > 0 ? '▲' : yuzde < 0 ? '▼' : '';
-                el.textContent = isaret + ' %' + Math.abs(yuzde).toFixed(2);
-
-                if (yuzde > 0) {
-                    el.className = 'price-change yukseldi';
-                } else if (yuzde < 0) {
-                    el.className = 'price-change dustu';
                 } else {
-                    el.className = 'price-change sabit';
+                    el.textContent = (yuzde > 0 ? '▲ ' : '▼ ') + yuzdeMetni(Math.abs(yuzde), 2);
+                    el.className = 'price-change ' + (yuzde > 0 ? 'yukseldi' : 'dustu');
                 }
+                miniGrafikCiz(chId.replace('ch-', 'sp-'), turKey, yuzde);
             }
+            varlikGunDegisiminiYaz();
+        }
+
+        // Fiyat satırındaki küçük çizgi: son 24 saat (yoksa son 7 gün) + şimdiki fiyat
+        function miniGrafikCiz(svgId, turKey, yuzde) {
+            const svg = document.getElementById(svgId);
+            if (!svg) return;
+            const simdi = Date.now();
+            let noktalar = [];
+            for (const saat of [24, 24 * 7]) {
+                const sinir = simdi - saat * 3600 * 1000;
+                noktalar = [];
+                for (const k of fiyatGecmisi) {
+                    const v = Number(k[turKey]);
+                    if (v > 0 && new Date(k.zaman).getTime() >= sinir) noktalar.push(v);
+                }
+                if (noktalar.length >= 2) break;
+            }
+            const guncel = Number(canliFiyatlar[turKey]);
+            if (guncel > 0 && noktalar[noktalar.length - 1] !== guncel) noktalar.push(guncel);
+            if (noktalar.length < 2) { svg.innerHTML = ''; return; }
+            if (noktalar.length > 120) {
+                const adim = (noktalar.length - 1) / 119, seyrek = [];
+                for (let i = 0; i < 120; i++) seyrek.push(noktalar[Math.round(i * adim)]);
+                noktalar = seyrek;
+            }
+            const min = Math.min(...noktalar), max = Math.max(...noktalar), aralik = max - min;
+            const pts = noktalar.map((v, i) =>
+                (i / (noktalar.length - 1) * 60).toFixed(1) + ',' + (aralik ? 20 - (v - min) / aralik * 18 : 11).toFixed(1)
+            ).join(' ');
+            const yon = yuzde !== null && yuzde !== undefined && Math.abs(yuzde) >= 0.005 ? yuzde : (noktalar[noktalar.length - 1] - noktalar[0]);
+            const renk = yon > 0 ? 'var(--green)' : yon < 0 ? 'var(--red)' : 'var(--text-muted)';
+            svg.innerHTML = `<polyline points="${pts}" fill="none" style="stroke:${renk}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
         }
 
         // Önceki fiyat: anlık renk değişimi için
@@ -2375,7 +2459,7 @@
             if (updateEl) {
                 if (basarili) {
                     updateEl.innerText = kaynak === 'yedek' ? `Yedek kaynak • ${zaman}` : `Canlı fiyat • ${zaman}`;
-                    updateEl.style.color = "var(--green)";
+                    updateEl.style.color = "";
                 } else {
                     const sonZamanStr = localStorage.getItem("kasam_son_fiyat_zamani");
                     let oncekiMetin = "bilinmiyor";
@@ -2773,6 +2857,12 @@
             return b === 'Gram' ? 'gr' : b === 'Adet' ? 'adet' : b;
         }
 
+        // Yüzde Türkçe biçimde: %4,2 (eskiden %4.2 yazıyordu)
+        function yuzdeMetni(x, hane) {
+            const h = hane === undefined ? 1 : hane;
+            return '%' + (Number(x) || 0).toLocaleString('tr-TR', { minimumFractionDigits: h, maximumFractionDigits: h });
+        }
+
         // Altın fiyatları tam sayı; döviz ve gümüş kuruşlu gösterilir
         function fiyatYuvarla(x) { return x >= 1000 ? Math.round(x) : Math.round(x * 10000) / 10000; }
         function fiyatMetni(x) {
@@ -2850,6 +2940,40 @@
         }
 
         // PORTFOY EKRANA BAS
+        // Bugünkü piyasa hareketi: elde tutulan miktar × (şimdiki alış − gün başındaki alış).
+        // Alım/satım işlemleri değeri değiştirse de "bugün" satırına girmez.
+        function gunBasiFiyati(anahtar) {
+            const gunBasi = new Date(); gunBasi.setHours(0, 0, 0, 0);
+            let once = null, ilkBugun = null;
+            for (const k of fiyatGecmisi) {
+                const v = Number(k[anahtar]);
+                if (!(v > 0)) continue;
+                if (new Date(k.zaman) < gunBasi) once = v;
+                else if (ilkBugun === null) ilkBugun = v;
+            }
+            return once || ilkBugun;
+        }
+        function varlikGunDegisiminiYaz(ozet) {
+            const el = document.getElementById('varlikGunDegisim');
+            if (!el) return;
+            ozet = ozet || netPozisyonlariHesapla();
+            let degisim = 0, onceki = 0, veriVar = false;
+            portfoyTurleri().forEach(t => {
+                const net = ozet[t].net;
+                if (net <= 0) return;
+                const simdi = turGuncelAlisFiyati(t);
+                if (!(simdi > 0)) return;
+                const bas = TUR_ALIS_FIYAT_KEY[t] ? gunBasiFiyati(TUR_ALIS_FIYAT_KEY[t]) : null; // dövizin geçmişi yok
+                if (bas > 0) { veriVar = true; degisim += net * (simdi - bas); onceki += net * bas; }
+                else onceki += net * simdi;
+            });
+            if (!veriVar) { el.innerText = ''; el.className = 'varlik-kart-gun'; return; }
+            if (Math.abs(degisim) < 1) { el.innerText = 'Bugün değişim yok'; el.className = 'varlik-kart-gun sabit'; return; }
+            const yuzde = onceki > 0 ? (degisim / onceki) * 100 : 0;
+            el.innerText = `${degisim > 0 ? '▲ +' : '▼ −'}₺${Math.abs(Math.round(degisim)).toLocaleString('tr-TR')} (${yuzdeMetni(Math.abs(yuzde), 2)}) bugün`;
+            el.className = 'varlik-kart-gun ' + (degisim > 0 ? 'yukseldi' : 'dustu');
+        }
+
         function listeyiEkranaBas() {
             const container = document.getElementById("investmentList");
             if (!container) return;
@@ -2882,47 +3006,38 @@
                 const isim = turBilgi(item.type).isim;
                 const guncelAlisFiyati = turGuncelAlisFiyati(item.type);
 
-                let satButon = "";
-                let detay = "";
-                let renk = "var(--text-muted)";
-                let etiket = "";
-
+                // Satırda yalnızca isim, miktar, alış fiyatı, değer ve kâr; düzenle/sat/sil
+                // satıra dokununca açılan ayrıntı penceresinde.
+                let deger, alt;
                 if (islem === "alis") {
                     const anlikDeger = item.amount * guncelAlisFiyati;
                     const karZarar = anlikDeger - item.cost;
                     const karYuzde = item.cost > 0 ? (karZarar / item.cost) * 100 : 0;
-                    renk = karZarar >= 0 ? "var(--green)" : "var(--red)";
-                    detay = `<div class="item-cost-profit"><span style="color:${renk}; font-weight:500;">₺${Math.round(karZarar).toLocaleString('tr-TR')} (%${karYuzde.toFixed(1)})</span></div>`;
-                    etiket = `<span style="font-size:10px; color:var(--green); font-weight:bold;">&#128229; ALIŞ</span>`;
-                    satButon = `<button class="btn-action" onclick="event.stopPropagation(); hizliSat(${index})" style="color:var(--accent-color); font-size:11px;" title="Sat">&#128176; Sat</button>`;
+                    const renk = karZarar >= 0 ? "var(--green)" : "var(--red)";
+                    deger = guncelAlisFiyati > 0 ? anlikDeger : item.cost;
+                    alt = `<span style="color:${renk}; font-weight:600;">${karZarar >= 0 ? '+' : '−'}₺${Math.abs(Math.round(karZarar)).toLocaleString('tr-TR')} (${yuzdeMetni(karYuzde)})</span>`;
                 } else {
-                    renk = "var(--accent-color)";
-                    detay = `<div class="item-cost-profit"><span style="color:${renk}; font-weight:500;">₺${Math.round(item.cost).toLocaleString('tr-TR')} gelir</span></div>`;
-                    etiket = `<span style="font-size:10px; color:var(--accent-color); font-weight:bold;">&#128228; SATIŞ</span>`;
+                    deger = item.cost;
+                    alt = `<span>satış geliri</span>`;
                 }
 
                 const birimFiyat = kayitBirimFiyati(item);
                 const fiyatSatiri = `${islem === "alis" ? 'Alış' : 'Satış'} fiyatı <b style="color:var(--text-color);">${fiyatMetni(birimFiyat)}</b>/${kisaBirim(item.type)}`;
+                const notMetni = item.note && item.note !== 'Genel' ? ` &bull; ${esc(item.note)}` : '';
 
                 const itemHtml = `
                     <div class="list-item" onclick="detayGoster(${index})" style="cursor:pointer;">
-                        <div class="item-left">
-                            <div class="item-icon" style="background:transparent; width:36px; height:36px;">${turIkonu(item.type)}</div>
-                            <div>
-                                <div style="display:flex; align-items:center; gap:6px;">${etiket}</div>
-                                <div class="item-details-title">${isim}</div>
-                                <div class="item-details-sub">${miktarEtiketi(item.type, item.amount.toString().replace('.', ','))} &bull; ${esc((item.note || '').toLocaleUpperCase('tr-TR'))} &bull; ${item.date || ''}</div>
-                                <div class="item-details-sub">${fiyatSatiri}</div>
+                        <div class="item-left" style="min-width:0;">
+                            <div class="item-icon" style="background:transparent; width:36px; height:36px; flex-shrink:0;">${turIkonu(item.type)}</div>
+                            <div style="min-width:0;">
+                                <div class="item-details-title">${islem === "satis" ? '<span class="islem-rozet">SATIŞ</span>' : ''}${esc(isim)}</div>
+                                <div class="item-details-sub">${miktarEtiketi(item.type, item.amount.toString().replace('.', ','))} &bull; ${fiyatSatiri}</div>
+                                <div class="item-details-sub">${item.date || ''}${notMetni}</div>
                             </div>
                         </div>
-                        <div class="item-right">
-                            <div style="margin-right: 5px; text-align:right;">
-                                <div class="item-val">₺${Math.round(item.cost).toLocaleString('tr-TR')}</div>
-                                ${detay}
-                            </div>
-                            ${satButon}
-                            <button class="btn-action" onclick="event.stopPropagation(); yatirimDuzenle(${index})" title="Duzenle">&#9999;&#65039;</button>
-                            <button class="btn-action" onclick="event.stopPropagation(); yatirimSil(${index})" style="color: var(--red);" title="Sil">&#128465;&#65039;</button>
+                        <div class="item-right" style="flex-direction:column; align-items:flex-end; gap:2px; flex-shrink:0;">
+                            <div class="item-val">₺${Math.round(deger).toLocaleString('tr-TR')}</div>
+                            <div class="item-cost-profit">${alt}</div>
                         </div>
                     </div>
                 `;
@@ -2942,30 +3057,21 @@
                 tNetSatisDeger += net * turGuncelSatisFiyati(t);
             });
 
-            const totalProfitPct = tNetMaliyet > 0 ? ((tNetAlisDeger - tNetMaliyet) / tNetMaliyet) * 100 : 0;
+            const karZarar = tNetAlisDeger - tNetMaliyet;
+            const totalProfitPct = tNetMaliyet > 0 ? (karZarar / tNetMaliyet) * 100 : 0;
 
+            document.getElementById("totalValue").innerText = "₺" + Math.round(tNetAlisDeger).toLocaleString('tr-TR');
             document.getElementById("totalCost").innerText = "₺" + Math.round(tNetMaliyet).toLocaleString('tr-TR');
-            document.getElementById("totalValue").innerHTML =
-                '<div style="display:flex; flex-direction:column; gap:5px; width:100%;">' +
-                    '<div style="display:flex; align-items:center; justify-content:space-between; gap:6px; white-space:nowrap;">' +
-                        '<span style="font-size:10px; color:var(--green); font-weight:600;">ALIŞ</span>' +
-                        '<span style="font-size:13px; font-weight:700; color:var(--green);">₺' + Math.round(tNetAlisDeger).toLocaleString('tr-TR') + '</span>' +
-                    '</div>' +
-                    '<div style="height:1px; background:var(--border); width:100%;"></div>' +
-                    '<div style="display:flex; align-items:center; justify-content:space-between; gap:6px; white-space:nowrap;">' +
-                        '<span style="font-size:10px; color:var(--accent-color); font-weight:600;">SATIŞ</span>' +
-                        '<span style="font-size:13px; font-weight:700; color:var(--accent-color);">₺' + Math.round(tNetSatisDeger).toLocaleString('tr-TR') + '</span>' +
-                    '</div>' +
-                '</div>';
-
+            document.getElementById("totalValueSatis").innerText = "₺" + Math.round(tNetSatisDeger).toLocaleString('tr-TR');
             const profitEl = document.getElementById("totalProfit");
             if (tNetMaliyet === 0) {
                 profitEl.innerText = "₺0";
                 profitEl.style.color = "var(--text-color)";
             } else {
-                profitEl.innerText = `${totalProfitPct >= 0 ? '+' : ''}%${totalProfitPct.toFixed(1)}`;
-                profitEl.style.color = totalProfitPct >= 0 ? "var(--green)" : "var(--red)";
+                profitEl.innerText = `${karZarar >= 0 ? '+' : '−'}₺${Math.abs(Math.round(karZarar)).toLocaleString('tr-TR')} (${yuzdeMetni(totalProfitPct)})`;
+                profitEl.style.color = karZarar >= 0 ? "var(--green)" : "var(--red)";
             }
+            varlikGunDegisiminiYaz(ozet);
 
             varlikOzetiniEkranaBas();
         }
@@ -3013,9 +3119,9 @@
                         </div>
                         <div class="item-right">
                             <div style="text-align:right;">
-                                <div style="font-size:12px; color:var(--green); font-weight:bold;">Alış ₺${Math.round(guncelAlisDegeri).toLocaleString('tr-TR')}</div>
-                                <div style="font-size:12px; color:var(--accent-color); font-weight:bold;">Satış ₺${Math.round(guncelSatisDegeri).toLocaleString('tr-TR')}</div>
-                                ${maliyet > 0 ? `<div class="item-cost-profit"><span style="color:${karRenk}; font-weight:500;">Kâr/Zarar ₺${Math.round(karZarar).toLocaleString('tr-TR')} (%${karYuzde.toFixed(1)})</span></div>` : ''}
+                                <div style="font-size:13px; font-weight:bold;">₺${Math.round(guncelAlisDegeri).toLocaleString('tr-TR')}</div>
+                                <div style="font-size:11px; color:var(--text-muted);">Satış ₺${Math.round(guncelSatisDegeri).toLocaleString('tr-TR')}</div>
+                                ${maliyet > 0 ? `<div class="item-cost-profit"><span style="color:${karRenk}; font-weight:500;">Kâr/Zarar ₺${Math.round(karZarar).toLocaleString('tr-TR')} (${yuzdeMetni(karYuzde)})</span></div>` : ''}
                             </div>
                         </div>
                     </div>
@@ -3037,8 +3143,8 @@
                         </div>
                         <div class="item-right">
                             <div style="text-align:right;">
-                                <div style="font-size:13px; color:var(--green); font-weight:bold;">Alış ₺${Math.round(toplamGuncelDeger).toLocaleString('tr-TR')}</div>
-                                <div style="font-size:13px; color:var(--accent-color); font-weight:bold;">Satış ₺${Math.round(portfoyTurleri().reduce((s, tur) => { const net = ozet[tur].net; return s + (net > 0 ? net * turGuncelSatisFiyati(tur) : 0); }, 0)).toLocaleString('tr-TR')}</div>
+                                <div style="font-size:14px; font-weight:bold;">₺${Math.round(toplamGuncelDeger).toLocaleString('tr-TR')}</div>
+                                <div style="font-size:11px; color:var(--text-muted);">Satış ₺${Math.round(portfoyTurleri().reduce((s, tur) => { const net = ozet[tur].net; return s + (net > 0 ? net * turGuncelSatisFiyati(tur) : 0); }, 0)).toLocaleString('tr-TR')}</div>
                             </div>
                         </div>
                     </div>
@@ -3064,7 +3170,7 @@
             if (islem === "alis") {
                 const anlikDeger = item.amount * guncelAlisFiyati;
                 const karZarar = anlikDeger - item.cost;
-                const karYuzde = item.cost > 0 ? ((karZarar / item.cost) * 100).toFixed(1) : "0.0";
+                const karYuzde = item.cost > 0 ? (karZarar / item.cost) * 100 : 0;
                 const karRenk = karZarar >= 0 ? "var(--green)" : "var(--red)";
                 detayIcerik = `
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px;">
@@ -3094,7 +3200,7 @@
                         </div>
                         <div class="detay-kart" style="grid-column: span 2;">
                             <div class="detay-kart-label">KÂR / ZARAR</div>
-                            <div style="font-size:18px; font-weight:bold; color:${karRenk};">₺${Math.round(karZarar).toLocaleString('tr-TR')} (%${karYuzde})</div>
+                            <div style="font-size:18px; font-weight:bold; color:${karRenk};">${karZarar >= 0 ? '+' : '−'}₺${Math.abs(Math.round(karZarar)).toLocaleString('tr-TR')} (${yuzdeMetni(karYuzde)})</div>
                         </div>
                         <div class="detay-kart" style="grid-column: span 2; text-align:left;">
                             <div class="detay-kart-label">NOT / AÇIKLAMA</div>
@@ -3118,8 +3224,8 @@
                             <div class="detay-kart-deger">${fiyatMetni(birimFiyat)}</div>
                         </div>
                         <div class="detay-kart">
-                            <div class="detay-kart-label" style="color:var(--accent-color);">TOPLAM GELİR</div>
-                            <div class="detay-kart-deger" style="color:var(--accent-color);">₺${Math.round(item.cost).toLocaleString('tr-TR')}</div>
+                            <div class="detay-kart-label">TOPLAM GELİR</div>
+                            <div class="detay-kart-deger">₺${Math.round(item.cost).toLocaleString('tr-TR')}</div>
                         </div>
                         <div class="detay-kart" style="grid-column: span 2; text-align:left;">
                             <div class="detay-kart-label">NOT / AÇIKLAMA</div>
@@ -3132,7 +3238,18 @@
             const isimTR = turBilgi(item.type).isim;
             document.getElementById("detayBaslik").innerText = (islem === "alis" ? "Alış" : "Satış") + " — " + isimTR;
             document.getElementById("detayIcerik").innerHTML = detayIcerik;
+            // Sat / Düzenle / Sil burada (listede satır sade kalsın diye)
+            document.getElementById("detayAksiyonlar").innerHTML =
+                (islem === "alis" ? `<button class="birincil" onclick="detayIslem('sat', ${index})">💰 Sat</button>` : '') +
+                `<button onclick="detayIslem('duzenle', ${index})">✏️ Düzenle</button>` +
+                `<button class="tehlike" onclick="detayIslem('sil', ${index})">🗑️ Sil</button>`;
             document.getElementById("detayModal").style.display = "block";
+        }
+        function detayIslem(islem, index) {
+            document.getElementById("detayModal").style.display = "none";
+            if (islem === 'sat') hizliSat(index);
+            else if (islem === 'duzenle') yatirimDuzenle(index);
+            else if (islem === 'sil') yatirimSil(index);
         }
 
         // YATIRIM KAYDET
@@ -3664,8 +3781,11 @@
                 ctx.fill();
             }
 
-            cizgiCiz(alisVeri, '#2ecc71');
-            cizgiCiz(satisVeri, '#ff4d4d');
+            // Alış mavi, satış sarı: yeşil/kırmızı yalnızca yükseliş-düşüş anlamında kullanılıyor
+            const ALIS_RENK = '#4da3ff';
+            const SATIS_RENK = getComputedStyle(document.documentElement).getPropertyValue('--accent-color').trim() || '#ffcc00';
+            cizgiCiz(alisVeri, ALIS_RENK);
+            cizgiCiz(satisVeri, SATIS_RENK);
 
             // Seçili noktayı vurgula (tooltip aktifse)
             if (grafikSeciliIndex !== null && noktalar[grafikSeciliIndex]) {
@@ -3678,12 +3798,12 @@
                 ctx.stroke();
 
                 ctx.beginPath();
-                ctx.fillStyle = '#2ecc71';
+                ctx.fillStyle = ALIS_RENK;
                 ctx.arc(n.x, n.yAlis, 4, 0, Math.PI * 2);
                 ctx.fill();
 
                 ctx.beginPath();
-                ctx.fillStyle = '#ff4d4d';
+                ctx.fillStyle = SATIS_RENK;
                 ctx.arc(n.x, n.ySatis, 4, 0, Math.PI * 2);
                 ctx.fill();
             }
@@ -3701,11 +3821,11 @@
 
             // Legend
             ctx.textAlign = 'left';
-            ctx.fillStyle = '#2ecc71';
+            ctx.fillStyle = ALIS_RENK;
             ctx.fillRect(leftPad, 2, 8, 8);
             ctx.fillStyle = textColor || '#8c8c8c';
             ctx.fillText('Alış', leftPad + 12, 10);
-            ctx.fillStyle = '#ff4d4d';
+            ctx.fillStyle = SATIS_RENK;
             ctx.fillRect(leftPad + 50, 2, 8, 8);
             ctx.fillStyle = textColor || '#8c8c8c';
             ctx.fillText('Satış', leftPad + 62, 10);
@@ -3998,7 +4118,7 @@
                 if (!alis && !satis && key === 'gumus') return ''; // gümüş eklenmeden önceki kayıtlar
                 return `<div style="display:flex; justify-content:space-between; gap:10px;">
                     <span style="color:var(--text-muted);">${tur.isim}</span>
-                    <span><span style="color:var(--green)">A: ${fiyatMetni(alis)}</span> &nbsp; <span style="color:var(--red)">S: ${fiyatMetni(satis)}</span></span>
+                    <span><span style="color:var(--text-muted)">A</span> ${fiyatMetni(alis)} &nbsp; <span style="color:var(--text-muted)">S</span> ${fiyatMetni(satis)}</span>
                 </div>`;
             }).join('');
             return `
@@ -4248,6 +4368,8 @@
                 // Nav butonunda kırmızı nokta göster
                 const navBtn = document.getElementById('navAlarm');
                 if (navBtn) navBtn.innerText = '📢 Alarm 🔴';
+                const menuNokta = document.getElementById('menuNokta');
+                if (menuNokta) menuNokta.style.display = 'block';
             }
         }
 
@@ -4411,7 +4533,7 @@
             ctx.fillText('₺' + kisaFormat(toplam), cx, cy);
 
             legend.innerHTML = parcalar.map((p, i) => {
-                const yuzde = ((p.deger / toplam) * 100).toFixed(1);
+                const yuzde = ((p.deger / toplam) * 100).toFixed(1).replace('.', ',');
                 return `<div class="pie-legend-item" onclick="pastaDilimPopupAc('${p.t}')">
                     <div class="pie-dot" style="background:${pastaRengi(p.t)}"></div>
                     <span style="color:var(--text-muted);font-size:11px;">${esc(turBilgi(p.t).isim)}</span>
@@ -4456,9 +4578,9 @@
         function pastaDilimPopupAc(t) {
             const p = _pastaParcalar.find(x => x.t === t);
             if (!p) return;
-            const yuzde = ((_pastaToplam > 0) ? (p.deger / _pastaToplam) * 100 : 0).toFixed(1);
+            const yuzde = ((_pastaToplam > 0) ? (p.deger / _pastaToplam) * 100 : 0).toFixed(1).replace('.', ',');
             const karZarar = p.deger - p.maliyet;
-            const karYuzde = p.maliyet > 0 ? ((karZarar / p.maliyet) * 100).toFixed(1) : '0.0';
+            const karYuzde = p.maliyet > 0 ? ((karZarar / p.maliyet) * 100).toFixed(1).replace('.', ',') : '0,0';
             const karRenk = karZarar >= 0 ? 'var(--green)' : 'var(--red)';
             const miktarStr = (Math.round(p.net * 10000) / 10000).toLocaleString('tr-TR');
 
@@ -4954,7 +5076,7 @@
             hedef.classList.add('active-page');
 
             // Nav butonunu tekrar aktif et
-            const navMap = { yatirim: 'navYatirim', butce: 'navButce', hedef: 'navHedef', alarm: 'navAlarm' };
+            const navMap = { yatirim: 'navYatirim', butce: 'navButce', hedef: 'navHedef', alarm: 'navAlarm', doviz: 'navDoviz', hesap: 'navNeAlirim' };
             const navId = navMap[oncekiSayfa];
             if (navId) document.getElementById(navId)?.classList.add('btn-active');
         }
@@ -4994,8 +5116,8 @@
             if (eskiFiyat && guncelSatis) {
                 const yuzde = ((guncelSatis - eskiFiyat) / eskiFiyat) * 100;
                 const isaret = yuzde > 0 ? '▲' : yuzde < 0 ? '▼' : '';
-                degisimEl.textContent = isaret + ' %' + Math.abs(yuzde).toFixed(2);
-                degisimEl.style.color = yuzde > 0 ? '#22c55e' : yuzde < 0 ? '#ef4444' : 'var(--text-muted)';
+                degisimEl.textContent = isaret + ' ' + yuzdeMetni(Math.abs(yuzde), 2);
+                degisimEl.style.color = yuzde > 0 ? 'var(--green)' : yuzde < 0 ? 'var(--red)' : 'var(--text-muted)';
             } else {
                 degisimEl.textContent = '—';
                 degisimEl.style.color = 'var(--text-muted)';
@@ -5176,8 +5298,8 @@
                 if (isAlim) {
                     const anlikDeger = guncelAlisFiyat * y.amount;
                     const kar = anlikDeger - y.cost;
-                    const karYuzde = y.cost ? ((kar / y.cost) * 100).toFixed(1) : '0';
-                    const karRenk = kar >= 0 ? '#22c55e' : '#ef4444';
+                    const karYuzde = y.cost ? ((kar / y.cost) * 100).toFixed(1).replace('.', ',') : '0';
+                    const karRenk = kar >= 0 ? 'var(--green)' : 'var(--red)';
                     return `<div class="detay-yatirim-card">
                         <div>
                             <div style="font-size:13px; font-weight:bold;">${tur === 'gram24_1g' ? miktarEtiketi(tur, String(y.amount).replace('.', ',')) : y.amount + ' ' + kalemBirimi}</div>
@@ -5207,7 +5329,7 @@
                 const toplamDeger = alislar.reduce((s, y) => s + guncelAlisFiyat * y.amount, 0);
                 const toplamMaliyet = alislar.reduce((s, y) => s + y.cost, 0);
                 const toplamKar = toplamDeger - toplamMaliyet;
-                const toplamKarRenk = toplamKar >= 0 ? '#22c55e' : '#ef4444';
+                const toplamKarRenk = toplamKar >= 0 ? 'var(--green)' : 'var(--red)';
                 html += `<div style="font-size:13px; font-weight:bold; margin-bottom:8px; color:var(--text-muted);">💼 Elindeki Yatırımlar (${alislar.length} kayıt)</div>`;
                 html += alislar.map(y => kartHtml(y, true)).join('');
                 html += `<div style="background:var(--panel-bg); border-radius:10px; padding:10px 14px; margin-bottom:14px; display:flex; justify-content:space-between;">
@@ -5497,9 +5619,15 @@
         }
         function naSayiYaz(n, kesir) { return n.toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: kesir === undefined ? 2 : kesir }); }
 
+        function neAlirimSekmesiAc() { naDurum.sekme = 'neAlirim'; sayfaDegistir('hesap'); }
+        function hesapMakinesiAc() { naDurum.sekme = 'makine'; sayfaDegistir('hesap'); }
+
         function hesapSekmeSec(sekme) {
             naDurum.sekme = sekme;
             naDurumKaydet();
+            // Ne Alırım alttaki sekmede, Hesap Makinesi menüde: açık olanı vurgula
+            document.getElementById('navNeAlirim').classList.toggle('btn-active', sekme === 'neAlirim');
+            document.getElementById('navHesap').classList.toggle('btn-active', sekme === 'makine');
             document.getElementById('hesapSekmeNeAlirim').classList.toggle('aktif', sekme === 'neAlirim');
             document.getElementById('hesapSekmeMakine').classList.toggle('aktif', sekme === 'makine');
             document.getElementById('neAlirimPanel').style.display = sekme === 'neAlirim' ? 'block' : 'none';
@@ -5812,6 +5940,7 @@
 
         // BAŞLANGIÇ
         temaYukle();
+        try { if (localStorage.getItem('kasam_fiyat_paneli_kapali')) fiyatPaneliAcKapat(true); } catch (e) {}
         fiyatlariEkranaYaz();
 
         if (window.firestoreHazir) {
