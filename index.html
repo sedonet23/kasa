@@ -297,6 +297,7 @@
         /* Toplam varlık kartı */
         .varlik-kart { background: var(--card-bg); border: 1px solid var(--border); border-radius: 18px; padding: 18px 18px 14px; margin-bottom: 16px; }
         .varlik-kart-ust { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .varlik-kart-ust .btn-refresh { padding: 6px 11px; font-size: 13px; border-radius: 8px; margin-left: 0; }
         .varlik-kart-etiket { font-size: 12px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); }
         .varlik-kart-hesap { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .varlik-kart-deger { font-size: 34px; font-weight: 800; margin: 6px 0 4px; color: var(--text-color); letter-spacing: -0.5px; }
@@ -971,8 +972,11 @@
             <!-- Toplam varlık: ana ekranda ilk görülen -->
             <div class="varlik-kart">
                 <div class="varlik-kart-ust">
-                    <span class="varlik-kart-etiket">Toplam varlık</span>
-                    <span class="varlik-kart-hesap" id="varlikKartHesap"></span>
+                    <div style="min-width:0;">
+                        <div class="varlik-kart-etiket">Toplam varlık</div>
+                        <div class="varlik-kart-hesap" id="varlikKartHesap"></div>
+                    </div>
+                    <button class="btn-refresh" onclick="paylasGorselAc('varlik')" title="Varlığımı görsel olarak paylaş" style="flex-shrink:0;">📤 Paylaş</button>
                 </div>
                 <div class="varlik-kart-deger" id="totalValue">₺0</div>
                 <div class="varlik-kart-gun" id="varlikGunDegisim"></div>
@@ -987,7 +991,7 @@
                 <div class="prices-header">
                     <button class="panel-baslik" onclick="fiyatPaneliAcKapat()" title="Fiyatları gizle/göster"><span id="fiyatPaneliOk">▾</span> 📊 Piyasa</button>
                     <div style="display:flex; align-items:center; gap:4px;">
-                        <button class="btn-refresh" onclick="paylasGorselAc()" title="Fiyatları görsel olarak paylaş">📤 Paylaş</button>
+                        <button class="btn-refresh" onclick="paylasGorselAc('fiyat')" title="Fiyatları görsel olarak paylaş">📤 Paylaş</button>
                         <button class="btn-refresh" id="fiyatYenileBtn" onclick="canliFiyatlariYukle()" title="Güncelle">🔄</button>
                         <button class="btn-refresh" onclick="fiyatAyarlariniAc()" title="Fiyatları elle ayarla">⚙️</button>
                     </div>
@@ -1363,7 +1367,7 @@
 
                 <div class="na-not">Hesap, güncel satış fiyatları üzerinden yapılır; işçilik ve kuyumcunun kendi fiyatı farklı olabilir. Almadan önce kuyumcunuzla teyit edin.</div>
                 <div class="na-not">Döviz, Döviz sayfasındaki kurla çevrilir; banka/büro kuru farklı olabilir.</div>
-                <button class="na-paylas-btn" onclick="neAlirimPaylas(this)">↗ Sonucu paylaş</button>
+                <button class="na-paylas-btn" onclick="neAlirimPaylas()">📤 Sonucu paylaş</button>
             </div>
 
             <div id="hesapMakinesiPanel" style="display:none;">
@@ -1586,15 +1590,21 @@
     <!-- FİYAT MANUEL AYAR MODALİ -->
     <div id="paylasGorselModal" class="modal pg-modal">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-            <h3 style="margin:0; font-size:16px; color:var(--accent-color);">📤 Fiyatları Paylaş</h3>
+            <h3 id="pgPencereBasligi" style="margin:0; font-size:16px; color:var(--accent-color);">📤 Fiyatları Paylaş</h3>
             <button class="btn-action" onclick="paylasGorselKapat()" style="font-size:18px; color:var(--text-muted);">&#10005;</button>
         </div>
         <div class="pg-onizleme"><canvas id="pgTuval" width="1080" height="1920"></canvas></div>
         <div class="pg-etiket">Tema</div>
         <div class="pg-chips" id="pgTemalar"></div>
-        <div class="pg-etiket">Gösterilecekler <span id="pgSayac"></span></div>
-        <div class="pg-chips" id="pgAltinlar"></div>
-        <div class="pg-chips pg-kaydir" id="pgDovizler"></div>
+        <div id="pgFiyatSecenekleri">
+            <div class="pg-etiket">Gösterilecekler <span id="pgSayac"></span></div>
+            <div class="pg-chips" id="pgAltinlar"></div>
+            <div class="pg-chips pg-kaydir" id="pgDovizler"></div>
+        </div>
+        <div id="pgVarlikSecenekleri" style="display:none;">
+            <div class="pg-etiket">Gizlilik</div>
+            <div class="pg-chips"><button class="na-chip" id="pgGizleBtn" onclick="pgTutarGizleDegistir()">🙈 Tutarları gizle, yalnızca oranlar</button></div>
+        </div>
         <div class="pg-etiket">Alt yazı (isteğe bağlı)</div>
         <input type="text" id="pgNot" maxlength="40" placeholder="Örn. Hayırlı işler" oninput="pgNotDegisti(this.value)">
         <div class="pg-ipucu" id="pgIpucu">WhatsApp'ı seçip “Durumum”a dokunun. Görsel durum ekranı boyutunda (1080×1920).</div>
@@ -2988,10 +2998,7 @@
             }
             return once || ilkBugun;
         }
-        function varlikGunDegisiminiYaz(ozet) {
-            const el = document.getElementById('varlikGunDegisim');
-            if (!el) return;
-            ozet = ozet || netPozisyonlariHesapla();
+        function bugunkuVarlikDegisimi(ozet) {
             let degisim = 0, onceki = 0, veriVar = false;
             portfoyTurleri().forEach(t => {
                 const net = ozet[t].net;
@@ -3002,9 +3009,15 @@
                 if (bas > 0) { veriVar = true; degisim += net * (simdi - bas); onceki += net * bas; }
                 else onceki += net * simdi;
             });
-            if (!veriVar) { el.innerText = ''; el.className = 'varlik-kart-gun'; return; }
+            return veriVar ? { degisim, yuzde: onceki > 0 ? (degisim / onceki) * 100 : 0 } : null;
+        }
+        function varlikGunDegisiminiYaz(ozet) {
+            const el = document.getElementById('varlikGunDegisim');
+            if (!el) return;
+            const gun = bugunkuVarlikDegisimi(ozet || netPozisyonlariHesapla());
+            if (!gun) { el.innerText = ''; el.className = 'varlik-kart-gun'; return; }
+            const { degisim, yuzde } = gun;
             if (Math.abs(degisim) < 1) { el.innerText = 'Bugün değişim yok'; el.className = 'varlik-kart-gun sabit'; return; }
-            const yuzde = onceki > 0 ? (degisim / onceki) * 100 : 0;
             el.innerText = `${degisim > 0 ? '▲ +' : '▼ −'}₺${Math.abs(Math.round(degisim)).toLocaleString('tr-TR')} (${yuzdeMetni(Math.abs(yuzde), 2)}) bugün`;
             el.className = 'varlik-kart-gun ' + (degisim > 0 ? 'yukseldi' : 'dustu');
         }
@@ -5732,15 +5745,15 @@
             return { t, birimFiyat, miktar, artan };
         }
 
-        let naSonSonuc = null; // paylaşım metni için
+        let naSonSonuc = null; // paylaşım görseli için
         function neAlirimHesapla() {
             const panel = document.getElementById('neAlirimPanel');
             if (!panel) return;
-            let tl = 0, baslik = '';
+            let tl = 0, baslik = '', tutar = 0, kur = 0, miktar = 0;
             const kurEl = document.getElementById('naKurBilgi');
 
             if (naDurum.mod === 'para') {
-                const tutar = naSayiOku(document.getElementById('naTutar').value);
+                tutar = naSayiOku(document.getElementById('naTutar').value);
                 naDurum.tutar = document.getElementById('naTutar').value;
                 document.getElementById('naTutarBirim').innerText = naDurum.paraBirimi;
                 if (naDurum.paraBirimi === 'TL') {
@@ -5749,7 +5762,7 @@
                     baslik = `${naSayiYaz(tutar)} TL ile alınabilecekler:`;
                 } else {
                     // Yabancı parayı önce TL'ye çevirirsin: döviz bürosunun alış kuru
-                    const kur = turGuncelAlisFiyati(DOVIZ_ON_EK + naDurum.paraBirimi);
+                    kur = turGuncelAlisFiyati(DOVIZ_ON_EK + naDurum.paraBirimi);
                     tl = tutar * kur;
                     kurEl.innerText = kur > 0
                         ? (tutar > 0 ? `≈ ${fiyatMetni(Math.round(tl))} · ` : '') + `1 ${naDurum.paraBirimi} = ${fiyatMetni(kur)} (alış kuru)`
@@ -5758,7 +5771,7 @@
                 }
             } else {
                 const t = naDurum.varlik;
-                const miktar = naSayiOku(document.getElementById('naMiktar').value);
+                miktar = naSayiOku(document.getElementById('naMiktar').value);
                 naDurum.miktar = document.getElementById('naMiktar').value;
                 document.getElementById('naMiktarBirim').innerText = naBirim(t);
                 const alis = turGuncelAlisFiyati(t);
@@ -5812,25 +5825,18 @@
             digerListe.style.display = naDurum.digerAcik ? 'flex' : 'none';
             if (naDurum.digerAcik) listeCiz(digerKodlar, 'naDigerDovizListe');
 
-            naSonSonuc = { baslik, tl, kalemler: altinKalemleri.concat(digerKalemleri) };
+            naSonSonuc = { baslik, tl, kalemler: altinKalemleri.concat(digerKalemleri), mod: naDurum.mod, tutar, paraBirimi: naDurum.paraBirimi, kur, varlik: naDurum.varlik, miktar };
         }
 
-        async function neAlirimPaylas(btn) {
+        // Ne Alırım sonucu da fiyatlarla aynı tasarımda görsel olarak paylaşılır
+        function neAlirimPaylas() {
             const s = naSonSonuc;
             if (!s || !(s.tl > 0)) { alert('Önce bir tutar ya da miktar girin.'); return; }
-            const satirlar = s.kalemler.filter(k => k.miktar > 0).map(k =>
-                `• ${naIsim(k.t)}: ${naMiktarMetni(k.t, k.miktar, naTaneMi(k.t) ? 0 : 2)}${k.artan >= 0.01 ? ` (${naParaMetni(k.artan)} artar)` : ''}`);
-            const metin = `Kasam · Ne Alırım?\n${s.baslik}\n${satirlar.join('\n')}\n\nGüncel satış fiyatlarıyla; kuyumcu fiyatı farklı olabilir.`;
-            try {
-                if (navigator.share) { await navigator.share({ title: 'Ne Alırım?', text: metin }); return; }
-            } catch (e) { if (e && e.name === 'AbortError') return; }
-            try {
-                await navigator.clipboard.writeText(metin);
-                if (btn) { const eski = btn.innerText; btn.innerText = '✅ Panoya kopyalandı'; setTimeout(() => { btn.innerText = eski; }, 1500); }
-            } catch (e) { prompt('Sonucu kopyalayın:', metin); }
+            paylasGorselAc('neAlirim');
         }
 
-        // ===== FİYAT PAYLAŞIM GÖRSELİ (WhatsApp durumu: 1080×1920) =====
+        // ===== PAYLAŞIM GÖRSELİ (WhatsApp durumu: 1080×1920) =====
+        // Üç tür: anlık fiyatlar, Ne Alırım sonucu, varlık özeti. Hepsi aynı tema ve düzeni kullanır.
         // Üst ~230 px ve alt ~260 px WhatsApp'ın kendi yazı/düğmelerinin altında kalır;
         // bilgiler bu güvenli alanın içine çizilir.
         const PG_W = 1080, PG_H = 1920;
@@ -5845,8 +5851,10 @@
             acik:  { ad: '☀️ Açık',  zemin: ['#ffffff', '#f7f4ed', '#eee7d8'], parilti: 'rgba(222,165,20,0.16)', yazi: '#1d1d1f', soluk: 'rgba(29,29,31,0.56)', baslikVurgu: '#a87600',
                      rozet: '#f2c230', rozetYazi: '#1d1d1f', kart: '#ffffff', kartCizgi: 'rgba(0,0,0,0.07)', yesil: '#14853f', kirmizi: '#c0392b', golge: 'rgba(80,60,10,0.10)' }
         };
-        let pgDurum = { tema: 'gece', kalemler: Object.keys(TUR_BILGI), not: '' };
+        const PG_PENCERE_BASLIGI = { fiyat: '📤 Fiyatları Paylaş', neAlirim: '📤 Ne Alırım? Paylaş', varlik: '📤 Varlığımı Paylaş' };
+        let pgDurum = { tema: 'gece', kalemler: Object.keys(TUR_BILGI), not: '', tutarGizle: false };
         try { Object.assign(pgDurum, JSON.parse(localStorage.getItem('kasam_paylas_gorsel') || '{}')); } catch (e) {}
+        let pgTur = 'fiyat';
         let pgBlob = null, pgCizimNo = 0, pgNotZamanlayici = null;
         const pgIkonOnbellek = {};
 
@@ -5856,7 +5864,7 @@
         function pgDovizKodlari() {
             return (dovizListesi || []).filter(d => d && d.kod && d.satis > 0).map(d => d.kod);
         }
-        // Çizilecek kalemler: seçim sırası değil, sabit sıra (önce altın, sonra döviz)
+        // Fiyat görseline girecek kalemler: seçim sırası değil, sabit sıra (önce altın, sonra döviz)
         function pgSeciliKalemler() {
             const secili = new Set(pgDurum.kalemler);
             const altin = Object.keys(TUR_BILGI).filter(t => secili.has(t) && turGuncelSatisFiyati(t) > 0);
@@ -5876,15 +5884,138 @@
             if (dovizTuruMu(t)) return '₺' + v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
             return fiyatMetni(v);
         }
+        function pgTL(v) { return '₺' + Math.round(v).toLocaleString('tr-TR'); }
+        function pgIsaretliTL(v) { return (v >= 0 ? '+' : '−') + '₺' + Math.abs(Math.round(v)).toLocaleString('tr-TR'); }
         // Fiyatın ait olduğu an (son güncellemede kaynağın bildirdiği saat)
         function pgFiyatZamani() {
             const t = new Date(localStorage.getItem('kasam_son_fiyat_zamani') || Date.now());
             return isNaN(t.getTime()) ? new Date() : t;
         }
+        function pgGunMetni(t) {
+            return t.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' });
+        }
         function pgDosyaAdi() {
             const t = pgFiyatZamani();
             const iki = n => n.toString().padStart(2, '0');
-            return `kasam-fiyatlar-${t.getFullYear()}-${iki(t.getMonth() + 1)}-${iki(t.getDate())}-${iki(t.getHours())}${iki(t.getMinutes())}.png`;
+            const kok = { fiyat: 'kasam-fiyatlar', neAlirim: 'kasam-ne-alirim', varlik: 'kasam-varlik' }[pgTur];
+            return `${kok}-${t.getFullYear()}-${iki(t.getMonth() + 1)}-${iki(t.getDate())}-${iki(t.getHours())}${iki(t.getMinutes())}.png`;
+        }
+
+        // --- İçerik: her tür; başlık, (varsa) özet kartı, sütunlar ve satırları verir ---
+        // Satır: { t (simge), isim, alt: {metin, renk}, kolonlar: [alış, satış] ya da sag: {ust, alt: {metin, renk}} }
+        function pgFiyatIcerik() {
+            const { altin, doviz } = pgSeciliKalemler();
+            const satir = t => {
+                const y = pgDegisim(t);
+                const hareket = y !== null && Math.abs(y) >= 0.005;
+                return {
+                    t, isim: pgIsim(t),
+                    alt: hareket ? { metin: (y > 0 ? '▲ ' : '▼ ') + yuzdeMetni(Math.abs(y), 2), renk: y > 0 ? 'yesil' : 'kirmizi' } : null,
+                    kolonlar: [pgFiyat(t, turGuncelAlisFiyati(t)), pgFiyat(t, turGuncelSatisFiyati(t))]
+                };
+            };
+            return {
+                ilk: altin.length && doviz.length ? 'Altın ve Döviz' : (doviz.length ? 'Döviz' : 'Altın'),
+                ikinci: doviz.length && !altin.length ? 'Kurları' : 'Fiyatları',
+                ustSatir: pgGunMetni(pgFiyatZamani()),
+                sutunlar: ['ALIŞ', 'SATIŞ'],
+                bolumler: [{ satirlar: altin.map(satir) }, { baslik: 'DÖVİZ', satirlar: doviz.map(satir) }],
+                dipnot: 'Değişimler son 24 saate göredir · Fiyatlar bilgi amaçlıdır',
+                bos: 'Gösterilecek fiyat seçin'
+            };
+        }
+
+        function pgNeAlirimIcerik() {
+            const s = naSonSonuc || { tl: 0, kalemler: [] };
+            let ozet;
+            if (s.mod === 'varlik') {
+                ozet = { etiket: 'BOZDURULURSA', deger: naParaMetni(s.tl), satirlar: [{ metin: `${naMiktarMetni(s.varlik, s.miktar, 4)} ${pgIsim(s.varlik)} · alış fiyatıyla`, renk: 'soluk' }] };
+            } else if (s.paraBirimi && s.paraBirimi !== 'TL') {
+                ozet = { etiket: 'BÜTÇE', deger: `${naSayiYaz(s.tutar)} ${s.paraBirimi}`, satirlar: [{ metin: `≈ ${pgTL(s.tl)} · 1 ${s.paraBirimi} = ${fiyatMetni(s.kur)} (alış kuru)`, renk: 'soluk' }] };
+            } else {
+                ozet = { etiket: 'BÜTÇE', deger: naParaMetni(s.tl), satirlar: [{ metin: 'Bu parayla alınabilecekler', renk: 'soluk' }] };
+            }
+            const satir = k => {
+                const ust = `${naSayiYaz(k.miktar, naTaneMi(k.t) ? 0 : 2)} ${k.t === 'gram24_1g' ? 'adet' : naBirim(k.t)}`;
+                const gram = k.t === 'gram24_1g' ? `${naSayiYaz(k.miktar, 0)} gram` : '';
+                const alt = { metin: `birim ${fiyatMetni(k.birimFiyat)}${k.artan >= 0.01 ? ' · ' + naParaMetni(k.artan) + ' artar' : ''}`, renk: 'soluk' };
+                return {
+                    t: k.t, isim: pgIsim(k.t), alt,
+                    sag: { ust, alt: gram ? { metin: gram, renk: 'soluk' } : null },
+                    kutu: { ust, ek: gram, detay: alt }
+                };
+            };
+            const alinabilir = (s.tl > 0 ? s.kalemler : []).filter(k => k.miktar > 0);
+            return {
+                ilk: 'Ne', ikinci: 'Alırım?',
+                ustSatir: pgGunMetni(pgFiyatZamani()),
+                ozet,
+                sutunlar: ['ALINABİLİR'],
+                bolumler: [
+                    { satirlar: alinabilir.filter(k => NA_ALTIN.includes(k.t)).map(satir) },
+                    { baslik: 'DÖVİZ VE GÜMÜŞ', satirlar: alinabilir.filter(k => !NA_ALTIN.includes(k.t)).map(satir) }
+                ],
+                dipnot: 'Güncel satış fiyatlarıyla · Kuyumcu fiyatı farklı olabilir',
+                bos: 'Bu tutar hiçbir kaleme yetmiyor'
+            };
+        }
+
+        function pgVarlikIcerik() {
+            const ozetN = netPozisyonlariHesapla();
+            const gizli = !!pgDurum.tutarGizle;
+            let kalemler = portfoyTurleri().filter(t => ozetN[t].net > 1e-9).map(t => {
+                const deger = ozetN[t].net * turGuncelAlisFiyati(t);
+                const maliyet = ozetN[t].maliyet;
+                return { t, net: ozetN[t].net, deger, kar: maliyet > 0 && deger > 0 ? deger - maliyet : null, karYuzde: maliyet > 0 && deger > 0 ? (deger - maliyet) / maliyet * 100 : null };
+            }).sort((a, b) => b.deger - a.deger);
+            const toplam = kalemler.reduce((s, k) => s + k.deger, 0);
+            const maliyetT = portfoyTurleri().reduce((s, t) => s + (ozetN[t].net > 1e-9 ? ozetN[t].maliyet : 0), 0);
+            const karT = toplam - maliyetT;
+            const karYuzdeT = maliyetT > 0 ? karT / maliyetT * 100 : null;
+            const gun = bugunkuVarlikDegisimi(ozetN);
+            const renk = v => v >= 0 ? 'yesil' : 'kirmizi';
+            const gunSatiri = gun && Math.abs(gun.degisim) >= 1
+                ? { metin: `${gun.degisim > 0 ? '▲' : '▼'} ${gizli ? yuzdeMetni(Math.abs(gun.yuzde), 2) : pgIsaretliTL(gun.degisim) + ' (' + yuzdeMetni(Math.abs(gun.yuzde), 2) + ')'} bugün`, renk: renk(gun.degisim) }
+                : null;
+            const karSatiri = karYuzdeT !== null
+                ? { metin: `Kâr/Zarar ${pgIsaretliTL(karT)} (${karT >= 0 ? '+' : '−'}${yuzdeMetni(Math.abs(karYuzdeT))})`, renk: renk(karT) }
+                : null;
+
+            // 11'den fazla kalem sığmaz: en büyük 10'u ve kalanların toplamı
+            if (kalemler.length > 11) {
+                const kalan = kalemler.slice(10);
+                kalemler = kalemler.slice(0, 10).concat([{ t: null, diger: kalan.length, deger: kalan.reduce((s, k) => s + k.deger, 0), kar: null, karYuzde: null }]);
+            }
+            const satir = k => {
+                const pay = toplam > 0 ? k.deger / toplam * 100 : 0;
+                const karYuzdeMetni = k.karYuzde !== null ? (k.kar >= 0 ? '+' : '−') + yuzdeMetni(Math.abs(k.karYuzde)) : '';
+                const karMetni = k.karYuzde !== null ? { metin: gizli ? karYuzdeMetni + ' kâr/zarar' : `${pgIsaretliTL(k.kar)} (${karYuzdeMetni})`, renk: renk(k.kar) } : null;
+                if (k.t === null) {
+                    const ust = gizli ? yuzdeMetni(pay) : pgTL(k.deger);
+                    const alt = gizli ? null : { metin: yuzdeMetni(pay) + ' pay', renk: 'soluk' };
+                    return { t: null, isim: `Diğer (${k.diger} kalem)`, alt, sag: { ust, alt: null }, kutu: { ust, ek: '', detay: alt } };
+                }
+                if (gizli) return { t: k.t, isim: pgIsim(k.t), alt: karMetni, sag: { ust: yuzdeMetni(pay), alt: null }, kutu: { ust: yuzdeMetni(pay), ek: 'pay', detay: karMetni } };
+                const ust = k.deger > 0 ? pgTL(k.deger) : '—';
+                return {
+                    t: k.t, isim: pgIsim(k.t),
+                    alt: { metin: `${miktarEtiketi(k.t, naSayiYaz(k.net, 4))} · ${yuzdeMetni(pay)}`, renk: 'soluk' },
+                    sag: { ust, alt: karMetni },
+                    kutu: { ust, ek: yuzdeMetni(pay), detay: karMetni || { metin: miktarEtiketi(k.t, naSayiYaz(k.net, 4)), renk: 'soluk' } }
+                };
+            };
+            const sahip = aktifSahipBul();
+            return {
+                ilk: 'Varlık', ikinci: 'Özetim',
+                ustSatir: (sahip ? sahip.isim + ' · ' : '') + pgGunMetni(pgFiyatZamani()),
+                ozet: kalemler.length ? (gizli
+                    ? { etiket: 'TOPLAM KÂR / ZARAR', deger: karYuzdeT !== null ? (karT >= 0 ? '+' : '−') + yuzdeMetni(Math.abs(karYuzdeT)) : '—', degerRenk: karYuzdeT !== null ? renk(karT) : null, satirlar: [gunSatiri].filter(Boolean) }
+                    : { etiket: 'TOPLAM DEĞER', deger: pgTL(toplam), satirlar: [gunSatiri, karSatiri].filter(Boolean) }) : null,
+                sutunlar: [gizli ? 'PAY' : 'DEĞER'],
+                bolumler: [{ satirlar: kalemler.map(satir) }],
+                dipnot: gizli ? 'Oranlar güncel alış fiyatlarıyla hesaplanmıştır' : 'Güncel alış fiyatlarıyla hesaplanmıştır',
+                bos: 'Elinizde varlık bulunmuyor'
+            };
         }
 
         // Uygulamadaki madeni para simgelerini (SVG) görsele aynen taşır
@@ -5928,15 +6059,17 @@
             const tuval = document.getElementById('pgTuval');
             const ctx = tuval.getContext('2d');
             const T = PG_TEMALAR[pgDurum.tema] || PG_TEMALAR.gece;
-            const { altin, doviz } = pgSeciliKalemler();
-            const tumu = altin.concat(doviz);
+            const renk = r => (r && T[r]) || T.yazi;
+            const ic = pgTur === 'neAlirim' ? pgNeAlirimIcerik() : pgTur === 'varlik' ? pgVarlikIcerik() : pgFiyatIcerik();
+            const bolumler = ic.bolumler.filter(b => b.satirlar.length);
+            const tumSatirlar = [].concat(...bolumler.map(b => b.satirlar));
             const ikonlar = {};
-            await Promise.all(tumu.map(async t => { ikonlar[t] = await pgIkon(t); }));
+            await Promise.all(tumSatirlar.filter(s => s.t).map(async s => { ikonlar[s.t] = await pgIkon(s.t); }));
             if (no !== pgCizimNo) return; // bu arada yeni seçim yapıldıysa eski çizimi bırak
             pgBlob = null;
             ctx.textBaseline = 'alphabetic';
 
-            // Zemin, sağ üstte ışıltı ve silik halkalar
+            // Zemin, sağ üstte ışıltı ve silik halkalar (başlığın üstünde kalır)
             const zemin = ctx.createLinearGradient(0, 0, PG_W * 0.4, PG_H);
             zemin.addColorStop(0, T.zemin[0]); zemin.addColorStop(0.45, T.zemin[1]); zemin.addColorStop(1, T.zemin[2]);
             ctx.fillStyle = zemin; ctx.fillRect(0, 0, PG_W, PG_H);
@@ -5944,7 +6077,6 @@
             isik.addColorStop(0, T.parilti); isik.addColorStop(1, 'rgba(0,0,0,0)');
             ctx.fillStyle = isik; ctx.fillRect(0, 0, PG_W, PG_H);
             ctx.strokeStyle = T.kartCizgi;
-            // Halkalar başlığın üstünde kalır, yazıların içinden geçmez
             [[255, 5], [195, 3], [135, 2]].forEach(([r, k]) => { ctx.lineWidth = k; ctx.beginPath(); ctx.arc(PG_W - 40, 135, r, 0, Math.PI * 2); ctx.stroke(); });
 
             const X = 60, G = PG_W - 120;
@@ -5963,77 +6095,133 @@
             pgYaz(ctx, saat, X + G - sw / 2, 258, 34, 800, T.rozetYazi, 'center');
 
             // Başlık
-            const gun = zaman.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' });
-            pgYaz(ctx, gun, X, 378, 36, 500, T.soluk, 'left', G);
-            const ilk = altin.length && doviz.length ? 'Altın ve Döviz' : (doviz.length ? 'Döviz' : 'Altın');
-            const ikinci = doviz.length && !altin.length ? 'Kurları' : 'Fiyatları';
+            pgYaz(ctx, ic.ustSatir, X, 378, 36, 500, T.soluk, 'left', G);
             ctx.font = `800 82px ${PG_YAZI_TIPI}`;
-            const tamGenislik = ctx.measureText(ilk + ' ' + ikinci).width;
-            const olcek = Math.min(1, G / tamGenislik);
-            const bb = Math.floor(82 * olcek);
-            const w1 = pgYaz(ctx, ilk + ' ', X, 470, bb, 800, T.yazi);
-            pgYaz(ctx, ikinci, X + w1, 470, bb, 800, T.baslikVurgu);
+            const bb = Math.floor(82 * Math.min(1, G / ctx.measureText(ic.ilk + ' ' + ic.ikinci).width));
+            const w1 = pgYaz(ctx, ic.ilk + ' ', X, 470, bb, 800, T.yazi);
+            pgYaz(ctx, ic.ikinci, X + w1, 470, bb, 800, T.baslikVurgu);
+
+            // Özet kartı (Ne Alırım: bütçe; Varlık: toplam değer)
+            let ust = 515;
+            if (ic.ozet) {
+                const oz = ic.ozet;
+                const h = 152 + oz.satirlar.length * 44;
+                ctx.fillStyle = T.kart; pgYuvarlakKutu(ctx, X, ust, G, h, 30); ctx.fill();
+                ctx.strokeStyle = T.baslikVurgu; ctx.lineWidth = 4; pgYuvarlakKutu(ctx, X, ust, G, h, 30); ctx.stroke();
+                pgYaz(ctx, oz.etiket, X + 40, ust + 52, 26, 800, T.soluk);
+                pgYaz(ctx, oz.deger, X + 40, ust + 124, 66, 800, oz.degerRenk ? renk(oz.degerRenk) : T.yazi, 'left', G - 80);
+                oz.satirlar.forEach((s, i) => pgYaz(ctx, s.metin, X + 40, ust + 172 + i * 44, 30, 700, renk(s.renk), 'left', G - 80));
+                ust += h + 22;
+            }
 
             // Alt yazı ve dipnot
             const not = (pgDurum.not || '').trim();
-            const dipY = 1650;
             const altSinir = not ? 1560 : 1592;
             if (not) pgYaz(ctx, not, PG_W / 2, 1612, 40, 700, T.yazi, 'center', G);
-            pgYaz(ctx, 'Değişimler son 24 saate göredir · Fiyatlar bilgi amaçlıdır', PG_W / 2, dipY, 26, 500, T.soluk, 'center', G);
+            pgYaz(ctx, ic.dipnot, PG_W / 2, 1650, 26, 500, T.soluk, 'center', G);
 
             // Sütun başlıkları
-            const xAlis = X + G - 230, xSatis = X + G - 22;
-            const ustSinir = 575;
-            pgYaz(ctx, 'ALIŞ', xAlis, ustSinir - 20, 27, 800, T.soluk, 'right');
-            pgYaz(ctx, 'SATIŞ', xSatis, ustSinir - 20, 27, 800, T.soluk, 'right');
+            const xAlis = X + G - 230, xSag = X + G - 22;
+            const ustSinir = ust + 60;
+            // 7'den fazla kalem satır satır sığmaz (yazılar küçülür): iki sütunlu kutulara geçilir.
+            // Kutularda değer büyük yazıldığından sütun başlığı gerekmez.
+            const kutulu = tumSatirlar.length > 7 && tumSatirlar.every(s => s.kutu);
+            if (!kutulu) {
+                if (ic.sutunlar.length === 2) pgYaz(ctx, ic.sutunlar[0], xAlis, ustSinir - 20, 27, 800, T.soluk, 'right');
+                pgYaz(ctx, ic.sutunlar[ic.sutunlar.length - 1], xSag, ustSinir - 20, 27, 800, T.soluk, 'right');
+            }
 
-            if (!tumu.length) {
-                pgYaz(ctx, 'Gösterilecek fiyat seçin', PG_W / 2, 1000, 44, 600, T.soluk, 'center');
+            if (!tumSatirlar.length) {
+                pgYaz(ctx, ic.bos, PG_W / 2, (ustSinir + altSinir) / 2, 44, 600, T.soluk, 'center', G);
+            } else if (kutulu) {
+                // Bölüm başlığı yok, kalemler sırayla tek ızgaraya dizilir (boş hücre ve yer kaybı olmasın)
+                const bosluk = 16, ic_ = 18;
+                const kutuW = (G - bosluk) / 2;
+                const satirSayisi = Math.ceil(tumSatirlar.length / 2);
+                const kutuH = Math.min(190, (altSinir - ustSinir + 40 - bosluk * (satirSayisi - 1)) / satirSayisi);
+                // Yer yetiyorsa üçüncü satırda ayrıntı (artan para, kâr) da yazılır
+                const detayli = kutuH - 2 * ic_ >= 30 + 14 + 46 + 12 + 22;
+                const gerekli = 30 + 14 + 46 + (detayli ? 12 + 22 : 0);
+                const f = Math.min(1, (kutuH - 2 * ic_) / gerekli);
+                const ad = 30 * f, buyuk = 46 * f, kucuk = 22 * f;
+                let y = ustSinir - 40;
+                tumSatirlar.forEach((s, i) => {
+                    const x = i % 2 ? X + kutuW + bosluk : X;
+                    if (T.golge) { ctx.save(); ctx.shadowColor = T.golge; ctx.shadowBlur = 24; ctx.shadowOffsetY = 6; }
+                    ctx.fillStyle = T.kart; pgYuvarlakKutu(ctx, x, y, kutuW, kutuH, 24); ctx.fill();
+                    if (T.golge) ctx.restore();
+                    ctx.strokeStyle = T.kartCizgi; ctx.lineWidth = 2; pgYuvarlakKutu(ctx, x, y, kutuW, kutuH, 24); ctx.stroke();
+                    const adY = y + ic_ + ad * 0.9;
+                    const ik = ad * 1.35;
+                    if (s.t && ikonlar[s.t]) ctx.drawImage(ikonlar[s.t], x + 20, adY - ad * 0.36 - ik / 2, ik, ik);
+                    const xAd = s.t ? x + 20 + ik + 12 : x + 22;
+                    pgYaz(ctx, s.isim, xAd, adY, ad, 700, T.yazi, 'left', x + kutuW - 18 - xAd);
+                    const buyukY = adY + 14 * f + buyuk * 0.95;
+                    const wb = pgYaz(ctx, s.kutu.ust, x + 22, buyukY, buyuk, 800, T.yazi, 'left', kutuW - 44);
+                    if (s.kutu.ek) pgYaz(ctx, s.kutu.ek, x + 22 + wb + 12, buyukY, kucuk + 4, 600, T.soluk, 'left', Math.max(40, kutuW - 56 - wb));
+                    if (detayli && s.kutu.detay) pgYaz(ctx, s.kutu.detay.metin, x + 22, buyukY + 12 + kucuk, kucuk, s.kutu.detay.renk === 'soluk' ? 500 : 700, renk(s.kutu.detay.renk), 'left', kutuW - 44);
+                    if (i % 2 || i === tumSatirlar.length - 1) y += kutuH + bosluk;
+                });
             } else {
-                const bolumYuksekligi = altin.length && doviz.length ? 64 : 0;
+                const bolumYuksekligi = bolumler.length > 1 ? 64 : 0;
                 const bosluk = 14;
-                const satirH = Math.min(150, (altSinir - ustSinir - bolumYuksekligi - bosluk * (tumu.length - 1)) / tumu.length);
+                const satirH = Math.min(150, (altSinir - ustSinir - bolumYuksekligi * (bolumler.length - 1) - bosluk * (tumSatirlar.length - 1)) / tumSatirlar.length);
                 let y = ustSinir;
-                const satirCiz = (t) => {
+                const satirCiz = (s) => {
                     if (T.golge) { ctx.save(); ctx.shadowColor = T.golge; ctx.shadowBlur = 24; ctx.shadowOffsetY = 6; }
                     ctx.fillStyle = T.kart; pgYuvarlakKutu(ctx, X, y, G, satirH, 26); ctx.fill();
                     if (T.golge) ctx.restore();
                     ctx.strokeStyle = T.kartCizgi; ctx.lineWidth = 2; pgYuvarlakKutu(ctx, X, y, G, satirH, 26); ctx.stroke();
 
                     const ik = Math.min(88, satirH * 0.6);
-                    if (ikonlar[t]) ctx.drawImage(ikonlar[t], X + 24, y + (satirH - ik) / 2, ik, ik);
+                    if (s.t && ikonlar[s.t]) ctx.drawImage(ikonlar[s.t], X + 24, y + (satirH - ik) / 2, ik, ik);
                     const xIsim = X + 24 + ik + 22;
                     const isimB = Math.min(44, satirH * 0.31);
                     const fiyatB = Math.min(46, satirH * 0.33);
-                    const genislik = xAlis - 205 - xIsim;
-                    const yuzde = pgDegisim(t);
-                    const hareket = yuzde !== null && Math.abs(yuzde) >= 0.005;
-                    if (hareket) {
-                        pgYaz(ctx, pgIsim(t), xIsim, y + satirH * 0.47, isimB, 700, T.yazi, 'left', genislik);
-                        pgYaz(ctx, (yuzde > 0 ? '▲ ' : '▼ ') + yuzdeMetni(Math.abs(yuzde), 2), xIsim, y + satirH * 0.79, Math.min(32, satirH * 0.22), 700, yuzde > 0 ? T.yesil : T.kirmizi);
+                    // İki sütunlu (fiyat) satırda isim alış sütununa kadar, tek sütunluda sağdaki değere kadar uzanabilir
+                    const isimSonu = s.kolonlar ? xAlis - 205 : xSag - 300;
+                    const genislik = isimSonu - xIsim;
+                    if (s.alt) {
+                        pgYaz(ctx, s.isim, xIsim, y + satirH * 0.47, isimB, 700, T.yazi, 'left', genislik);
+                        pgYaz(ctx, s.alt.metin, xIsim, y + satirH * 0.79, Math.min(32, satirH * 0.22), s.alt.renk === 'soluk' ? 500 : 700, renk(s.alt.renk), 'left', s.kolonlar ? genislik : xSag - 300 - xIsim + 40);
                     } else {
-                        pgYaz(ctx, pgIsim(t), xIsim, y + satirH / 2 + isimB * 0.36, isimB, 700, T.yazi, 'left', genislik);
+                        pgYaz(ctx, s.isim, xIsim, y + satirH / 2 + isimB * 0.36, isimB, 700, T.yazi, 'left', genislik);
                     }
-                    const ortaY = y + satirH / 2 + fiyatB * 0.36;
-                    pgYaz(ctx, pgFiyat(t, turGuncelAlisFiyati(t)), xAlis, ortaY, fiyatB, 600, T.yazi, 'right', 200);
-                    pgYaz(ctx, pgFiyat(t, turGuncelSatisFiyati(t)), xSatis, ortaY, fiyatB, 800, T.yazi, 'right', 200);
+                    if (s.kolonlar) {
+                        const ortaY = y + satirH / 2 + fiyatB * 0.36;
+                        pgYaz(ctx, s.kolonlar[0], xAlis, ortaY, fiyatB, 600, T.yazi, 'right', 200);
+                        pgYaz(ctx, s.kolonlar[1], xSag, ortaY, fiyatB, 800, T.yazi, 'right', 200);
+                    } else if (s.sag) {
+                        if (s.sag.alt) {
+                            pgYaz(ctx, s.sag.ust, xSag, y + satirH * 0.47, fiyatB, 800, T.yazi, 'right', 280);
+                            pgYaz(ctx, s.sag.alt.metin, xSag, y + satirH * 0.79, Math.min(32, satirH * 0.22), s.sag.alt.renk === 'soluk' ? 500 : 700, renk(s.sag.alt.renk), 'right', 300);
+                        } else {
+                            pgYaz(ctx, s.sag.ust, xSag, y + satirH / 2 + fiyatB * 0.36, fiyatB, 800, T.yazi, 'right', 280);
+                        }
+                    }
                     y += satirH + bosluk;
                 };
-                altin.forEach(satirCiz);
-                if (bolumYuksekligi) {
-                    pgYaz(ctx, 'DÖVİZ', X + 6, y + 40, 28, 800, T.soluk);
-                    y += bolumYuksekligi - bosluk;
-                }
-                doviz.forEach(satirCiz);
+                bolumler.forEach((b, i) => {
+                    if (i > 0) {
+                        pgYaz(ctx, b.baslik || '', X + 6, y + 40, 28, 800, T.soluk);
+                        y += bolumYuksekligi - bosluk;
+                    }
+                    b.satirlar.forEach(satirCiz);
+                });
             }
 
             tuval.toBlob(b => { if (no === pgCizimNo) pgBlob = b; }, 'image/png');
         }
 
         function pgSecenekleriCiz() {
-            const secili = new Set(pgDurum.kalemler);
+            document.getElementById('pgPencereBasligi').innerText = PG_PENCERE_BASLIGI[pgTur];
+            document.getElementById('pgFiyatSecenekleri').style.display = pgTur === 'fiyat' ? 'block' : 'none';
+            document.getElementById('pgVarlikSecenekleri').style.display = pgTur === 'varlik' ? 'block' : 'none';
             document.getElementById('pgTemalar').innerHTML = Object.entries(PG_TEMALAR).map(([k, v]) =>
                 `<button class="na-chip ${pgDurum.tema === k ? 'aktif' : ''}" onclick="pgTemaSec('${k}')">${v.ad}</button>`).join('');
+            document.getElementById('pgGizleBtn').classList.toggle('aktif', !!pgDurum.tutarGizle);
+            if (pgTur !== 'fiyat') return;
+            const secili = new Set(pgDurum.kalemler);
             document.getElementById('pgAltinlar').innerHTML = Object.keys(TUR_BILGI).map(t =>
                 `<button class="na-chip ${secili.has(t) ? 'aktif' : ''}" onclick="pgKalemDegistir('${t}')">${esc(pgIsim(t))}</button>`).join('');
             const dovizler = pgDovizKodlari();
@@ -6044,12 +6232,13 @@
             document.getElementById('pgSayac').innerText = `(${altin.length + doviz.length}/${PG_EN_FAZLA})`;
         }
 
-        async function paylasGorselAc() {
+        async function paylasGorselAc(tur) {
+            pgTur = PG_PENCERE_BASLIGI[tur] ? tur : 'fiyat';
             document.getElementById('pgNot').value = pgDurum.not || '';
             document.getElementById('pgIpucu').innerText = "WhatsApp'ı seçip “Durumum”a dokunun. Görsel durum ekranı boyutunda (1080×1920).";
             pgSecenekleriCiz();
             document.getElementById('paylasGorselModal').style.display = 'block';
-            if (!pgDovizKodlari().length) {
+            if (pgTur === 'fiyat' && !pgDovizKodlari().length) {
                 dovizGerekirseYenile().then(() => { pgSecenekleriCiz(); pgCiz(); }).catch(() => {});
             }
             await pgCiz();
@@ -6059,6 +6248,9 @@
         }
         function pgTemaSec(k) {
             pgDurum.tema = k; pgDurumKaydet(); pgSecenekleriCiz(); pgCiz();
+        }
+        function pgTutarGizleDegistir() {
+            pgDurum.tutarGizle = !pgDurum.tutarGizle; pgDurumKaydet(); pgSecenekleriCiz(); pgCiz();
         }
         function pgKalemDegistir(t) {
             const i = pgDurum.kalemler.indexOf(t);
