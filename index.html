@@ -393,6 +393,13 @@
         .giris-not { text-align: center; color: var(--text-muted); font-size: 11px; margin-top: 22px; line-height: 1.5; }
         .side-menu-hesap { padding: 4px 18px 6px; font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+        /* Uygulama içi güncelleme (Android) */
+        .gnc-bilgi { font-size: 12px; color: var(--text-muted); margin: 4px 0 12px; }
+        .gnc-notlar { background: var(--panel-bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; max-height: 30vh; overflow-y: auto; }
+        .gnc-cubuk { height: 8px; border-radius: 4px; background: var(--panel-bg); overflow: hidden; margin-top: 14px; }
+        .gnc-cubuk div { height: 100%; width: 0; background: var(--accent-color); transition: width 0.2s; }
+        .gnc-durum { font-size: 12px; color: var(--text-muted); margin-top: 8px; line-height: 1.45; }
+
         /* Fiyat paylaşım görseli */
         .pg-modal { width: 92%; max-width: 380px; max-height: 92vh; overflow-y: auto; }
         .pg-onizleme { display: flex; justify-content: center; background: var(--bg-color); border-radius: 12px; padding: 10px; }
@@ -1047,6 +1054,7 @@
         <div id="bulutDurumu" class="side-menu-durum"></div>
         <div class="side-menu-divider"></div>
         <div class="side-menu-hesap" id="menuHesapEposta"></div>
+        <button class="side-menu-item" id="menuGuncelleme" onclick="menuKapat(); guncellemeDenetle(true);" style="display:none;">🔄 Güncellemeleri denetle <span id="menuSurum" style="color:var(--text-muted); font-size:12px;"></span></button>
         <button class="side-menu-item" onclick="cikisYap()">🚪 Çıkış yap</button>
     </div>
 
@@ -1694,6 +1702,19 @@
     </div>
 
     <!-- FİYAT MANUEL AYAR MODALİ -->
+    <div id="guncellemeModal" class="modal" style="max-width: 360px; width: 90%;">
+        <h3 style="margin: 0 0 4px; font-size: 17px; color: var(--accent-color);">🎉 Yeni sürüm var</h3>
+        <div class="gnc-bilgi" id="gncBilgi"></div>
+        <div style="font-size: 12px; font-weight: bold; color: var(--text-muted); margin-bottom: 6px;">Yenilikler</div>
+        <div class="gnc-notlar" id="gncNotlar"></div>
+        <div class="gnc-cubuk" id="gncCubuk" style="display:none;"><div id="gncCubukDolgu"></div></div>
+        <div class="gnc-durum" id="gncDurum"></div>
+        <div style="display:flex; gap:10px; margin-top: 14px;">
+            <button class="btn" id="gncSonraBtn" onclick="guncellemeyiErtele()" style="flex:1;">Sonra</button>
+            <button class="btn btn-active" id="gncGuncelleBtn" onclick="guncellemeyiKur()" style="flex:2; font-weight: bold;">⬇️ Güncelle</button>
+        </div>
+    </div>
+
     <div id="paylasGorselModal" class="modal pg-modal">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
             <h3 id="pgPencereBasligi" style="margin:0; font-size:16px; color:var(--accent-color);">📤 Fiyatları Paylaş</h3>
@@ -2077,6 +2098,124 @@
         }
 
         // YAN MENÜ
+        // ===== UYGULAMA İÇİ GÜNCELLEME (Android) =====
+        // Android derlemesi (build-apk.yml) bu sayıyı derleme numarasıyla değiştirir; web'de 0 kalır.
+        const KASAM_APK_SURUMU = 0;
+        const GUNCELLEME_ADRESI = 'https://api.github.com/repos/sedonet23/android/releases/latest';
+        const GUNCELLEME_ARALIGI = 6 * 3600 * 1000;   // otomatik denetim en sık 6 saatte bir
+        const ERTELEME_SURESI = 24 * 3600 * 1000;     // "Sonra" denince aynı sürüm 1 gün sorulmaz
+        let gncSurum = null;      // { no, url, boyut, notlar, tarih }
+        let gncIndirilen = null;  // indirilen APK'nın yolu (kurulum yarıda kalırsa yeniden indirmeden açılır)
+
+        function androidUygulamasiMi() { return !!window.Capacitor && KASAM_APK_SURUMU > 0; }
+        function guncellemeMenusunuHazirla() {
+            if (!androidUygulamasiMi()) return;
+            document.getElementById('menuGuncelleme').style.display = 'block';
+            document.getElementById('menuSurum').innerText = '· Derleme #' + KASAM_APK_SURUMU;
+        }
+
+        async function guncellemeDenetle(elle) {
+            if (!androidUygulamasiMi()) {
+                if (elle) alert('Güncelleme denetimi yalnızca Android uygulamasında var; web sürümü her açılışta günceldir.');
+                return;
+            }
+            if (!elle) {
+                const son = Number(localStorage.getItem('kasam_guncelleme_son_denetim')) || 0;
+                if (Date.now() - son < GUNCELLEME_ARALIGI) return;
+            }
+            try {
+                const r = await fetch(GUNCELLEME_ADRESI, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                const d = await r.json();
+                localStorage.setItem('kasam_guncelleme_son_denetim', String(Date.now()));
+                const no = parseInt(String(d.tag_name || '').replace(/\D/g, ''), 10) || 0;
+                const apk = (d.assets || []).find(a => /\.apk$/i.test(a.name || ''));
+                if (!(no > KASAM_APK_SURUMU) || !apk) {
+                    if (elle) alert(`Uygulama güncel (Derleme #${KASAM_APK_SURUMU}).`);
+                    return;
+                }
+                if (!elle) {
+                    const ertelenen = JSON.parse(localStorage.getItem('kasam_guncelleme_ertelendi') || 'null');
+                    if (ertelenen && ertelenen.no === no && Date.now() - ertelenen.zaman < ERTELEME_SURESI) return;
+                }
+                gncSurum = { no, url: apk.browser_download_url, boyut: apk.size || 0, notlar: d.body || '', tarih: d.published_at };
+                guncellemePenceresiniAc();
+            } catch (e) {
+                console.warn('Güncelleme denetlenemedi:', e);
+                if (elle) alert('Güncelleme denetlenemedi. İnternet bağlantını kontrol edip tekrar dene.');
+            }
+        }
+
+        function guncellemePenceresiniAc() {
+            const s = gncSurum;
+            const tarih = s.tarih ? new Date(s.tarih).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) : '';
+            const mb = s.boyut ? (s.boyut / 1048576).toLocaleString('tr-TR', { maximumFractionDigits: 1 }) + ' MB' : '';
+            document.getElementById('gncBilgi').innerText = [`Derleme #${s.no}`, mb, tarih].filter(Boolean).join(' · ') + `  (şu an #${KASAM_APK_SURUMU})`;
+            // Sürüm notlarından derleme sisteminin kendi satırı çıkarılır
+            const notlar = s.notlar.split('\n').filter(x => !/^Otomatik derleme/i.test(x.trim())).join('\n').trim();
+            document.getElementById('gncNotlar').innerText = notlar || 'Hata düzeltmeleri ve iyileştirmeler.';
+            document.getElementById('gncCubuk').style.display = 'none';
+            document.getElementById('gncDurum').innerText = '';
+            const btn = document.getElementById('gncGuncelleBtn');
+            btn.disabled = false;
+            btn.onclick = guncellemeyiKur;   // önceki denemede "Tarayıcıda indir"e dönmüş olabilir
+            btn.innerText = gncIndirilen && gncIndirilen.no === s.no ? '📲 Kur' : '⬇️ Güncelle';
+            document.getElementById('guncellemeModal').style.display = 'block';
+        }
+        function guncellemeyiErtele() {
+            if (gncSurum) localStorage.setItem('kasam_guncelleme_ertelendi', JSON.stringify({ no: gncSurum.no, zaman: Date.now() }));
+            document.getElementById('guncellemeModal').style.display = 'none';
+        }
+
+        // APK uygulamanın içinde indirilir ve Android'in kurulum ekranı açılır.
+        // Eklentiler yoksa (eski kurulum) bağlantı tarayıcıda açılır, indirilen dosyaya dokunarak kurulur.
+        async function guncellemeyiKur() {
+            const s = gncSurum;
+            if (!s) return;
+            const P = (window.Capacitor && window.Capacitor.Plugins) || {};
+            const btn = document.getElementById('gncGuncelleBtn');
+            const durum = document.getElementById('gncDurum');
+            if (!(P.Filesystem && P.FileOpener)) {
+                durum.innerText = 'İndirme tarayıcıda başladı. Bitince bildirimdeki Kasam.apk\'ya dokunup kur.';
+                window.location.href = s.url;
+                return;
+            }
+            btn.disabled = true;
+            try {
+                if (!(gncIndirilen && gncIndirilen.no === s.no)) {
+                    const cubuk = document.getElementById('gncCubuk');
+                    const dolgu = document.getElementById('gncCubukDolgu');
+                    cubuk.style.display = 'block'; dolgu.style.width = '0';
+                    durum.innerText = 'İndiriliyor…';
+                    btn.innerText = '⏳ İndiriliyor';
+                    const dinleyici = await P.Filesystem.addListener('progress', d => {
+                        const toplam = d.contentLength > 0 ? d.contentLength : s.boyut;
+                        if (!(toplam > 0)) return;
+                        const oran = Math.min(1, d.bytes / toplam);
+                        dolgu.style.width = (oran * 100).toFixed(0) + '%';
+                        durum.innerText = `İndiriliyor… %${(oran * 100).toFixed(0)}`;
+                    });
+                    try {
+                        const sonuc = await P.Filesystem.downloadFile({ url: s.url, path: `Kasam-${s.no}.apk`, directory: 'CACHE', progress: true });
+                        gncIndirilen = { no: s.no, yol: sonuc.path };
+                    } finally {
+                        try { dinleyici.remove(); } catch (e) {}
+                    }
+                    dolgu.style.width = '100%';
+                }
+                await P.FileOpener.openFile({ path: gncIndirilen.yol, mimeType: 'application/vnd.android.package-archive' });
+                durum.innerText = 'Kurulum ekranı açıldı. İlk seferde Android "bu kaynaktan uygulama yüklemeye izin ver" diye sorar: izin verip geri dön, gerekirse "Kur"a tekrar dokun.';
+                btn.innerText = '📲 Kur';
+            } catch (e) {
+                console.warn('Güncelleme kurulamadı:', e);
+                durum.innerText = 'Olmadı: ' + ((e && e.message) || e) + '. Tekrar dene ya da "Tarayıcıda indir"i kullan.';
+                btn.innerText = '🌐 Tarayıcıda indir';
+                btn.onclick = () => { window.location.href = s.url; };
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
         // ===== OTURUM =====
         // Bir cihazda başka biri giriş yaparsa önceki kişinin telefondaki kopyası silinir
         // (yoksa uygulama onu yeni hesabın bulutuna yazardı). Fiyatlar ve görünüm tercihleri kalır.
@@ -2126,6 +2265,7 @@
                 uygulamaBasladi = true;
                 window.aktifKullaniciUid = kullanici.uid;
                 document.getElementById('menuHesapEposta').innerText = '👤 ' + (kullanici.email || '');
+                guncellemeMenusunuHazirla();
                 const sonUid = localStorage.getItem('kasam_son_uid');
                 if (sonUid === kullanici.uid) {
                     // Bu cihazda zaten bu hesap açık: beklemeden başla (internet yoksa da çalışır)
@@ -6869,6 +7009,7 @@
                 varlikDegisimKontrolEt();
             });
             setInterval(canliFiyatlariYukle, 120000);
+            setTimeout(() => guncellemeDenetle(false), 4000);
         }
         async function varlikGecmisiniSil(zaman) {
             if (!confirm("Bu geçmiş kaydını silmek istediğinize emin misiniz?")) return;
@@ -6885,7 +7026,7 @@
         // sekmeye dön, en sonda çıkış onayı iste.
         // =========================================================
         function acikModalVarMi() {
-            const modalIdleri = ['addModal', 'alarmModal', 'detayModal', 'hedefModal', 'priceConfigModal', 'paylasGorselModal'];
+            const modalIdleri = ['addModal', 'alarmModal', 'detayModal', 'hedefModal', 'priceConfigModal', 'paylasGorselModal', 'guncellemeModal'];
             for (const id of modalIdleri) {
                 const el = document.getElementById(id);
                 if (el && getComputedStyle(el).display === 'block') {
