@@ -2124,8 +2124,12 @@
                 if (Date.now() - son < GUNCELLEME_ARALIGI) return;
             }
             try {
-                const r = await fetch(GUNCELLEME_ADRESI, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
-                if (!r.ok) throw new Error('HTTP ' + r.status);
+                let r;
+                try { r = await fetch(GUNCELLEME_ADRESI, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' }); }
+                catch (e) { throw new Error('İnternet bağlantısı yok ya da GitHub\'a ulaşılamadı.'); }
+                if (r.status === 404) throw new Error('Sürüm bilgisi bulunamadı (sürümlerin olduğu GitHub deposu herkese açık olmalı).');
+                if (r.status === 403 || r.status === 429) throw new Error('GitHub kısa süreliğine sınırladı; biraz sonra tekrar dene.');
+                if (!r.ok) throw new Error('GitHub yanıt vermedi (HTTP ' + r.status + ').');
                 const d = await r.json();
                 localStorage.setItem('kasam_guncelleme_son_denetim', String(Date.now()));
                 const no = parseInt(String(d.tag_name || '').replace(/\D/g, ''), 10) || 0;
@@ -2142,7 +2146,7 @@
                 guncellemePenceresiniAc();
             } catch (e) {
                 console.warn('Güncelleme denetlenemedi:', e);
-                if (elle) alert('Güncelleme denetlenemedi. İnternet bağlantını kontrol edip tekrar dene.');
+                if (elle) alert('Güncelleme denetlenemedi: ' + ((e && e.message) || e));
             }
         }
 
