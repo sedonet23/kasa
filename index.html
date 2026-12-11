@@ -2377,14 +2377,14 @@
                 const gecerli = katsayiGecerliMi(a) && katsayiGecerliMi(s);
                 document.getElementById('ktsSatir_' + tur).classList.toggle('hatali', !gecerli);
                 if (!gecerli) hepsiGecerli = false;
-                else if (katsayiDurumu.k[a] > katsayiDurumu.k[s]) uyarilar.push(ad);
+                else if (katsayiDurumu.k[a] >= katsayiDurumu.k[s]) uyarilar.push(ad);
             });
             const btn = document.getElementById('katsayiKaydetBtn');
             btn.disabled = !hepsiGecerli;
             btn.style.opacity = hepsiGecerli ? '' : '0.5';
             const durumEl = document.getElementById('katsayiDurum');
             if (!hepsiGecerli) durumEl.innerText = 'Kırmızı satırlardaki değer çok farklı; yazım hatası olabilir.';
-            else if (uyarilar.length) durumEl.innerText = 'Dikkat: ' + uyarilar.join(', ') + ' için alış satıştan yüksek.';
+            else if (uyarilar.length) durumEl.innerText = 'Dikkat: ' + uyarilar.join(', ') + ' için alış fiyatı satıştan düşük olmalı; değerleri kontrol et.';
             else if (/geçersiz|çok farklı|Dikkat/.test(durumEl.innerText)) durumEl.innerText = '';
         }
         function katsayiVarsayilan() {
