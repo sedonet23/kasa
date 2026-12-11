@@ -1,371 +1,370 @@
 {
-  "altinHata": "Worker hatası: ekeo HTTP 403",
   "dovizler": [
     {
       "kod": "USD",
-      "alis": 51.2053,
-      "satis": 51.2095,
+      "alis": 51.202,
+      "satis": 51.212,
       "degisimYuzde": 0.21
     },
     {
       "kod": "EUR",
-      "alis": 55.4869,
-      "satis": 55.501,
-      "degisimYuzde": 0.74
+      "alis": 55.2722,
+      "satis": 55.2847,
+      "degisimYuzde": 0.35
     },
     {
       "kod": "GBP",
-      "alis": 66.4163,
-      "satis": 66.4247,
-      "degisimYuzde": 0.5
+      "alis": 66.2382,
+      "satis": 66.247,
+      "degisimYuzde": 0.23
     },
     {
       "kod": "CHF",
-      "alis": 59.7286,
-      "satis": 59.7545,
-      "degisimYuzde": 1.3
+      "alis": 59.4715,
+      "satis": 59.4981,
+      "degisimYuzde": 0.86
     },
     {
       "kod": "CAD",
-      "alis": 35.6782,
-      "satis": 35.6886,
-      "degisimYuzde": 0.65
+      "alis": 35.6312,
+      "satis": 35.6456,
+      "degisimYuzde": 0.52
     },
     {
       "kod": "RUB",
-      "alis": 0.6187,
-      "satis": 0.619,
-      "degisimYuzde": -0.15
+      "alis": 0.6177,
+      "satis": 0.6202,
+      "degisimYuzde": -0.13
     },
     {
       "kod": "AED",
-      "alis": 13.9383,
-      "satis": 13.9487,
+      "alis": 13.9378,
+      "satis": 13.9489,
       "degisimYuzde": 0.23
     },
     {
       "kod": "AUD",
-      "alis": 33.4115,
-      "satis": 33.4244,
+      "alis": 33.4093,
+      "satis": 33.4261,
       "degisimYuzde": 0.6
     },
     {
       "kod": "DKK",
-      "alis": 7.4161,
-      "satis": 7.4187,
-      "degisimYuzde": 0.9
+      "alis": 7.3874,
+      "satis": 7.3904,
+      "degisimYuzde": 0.51
     },
     {
       "kod": "SEK",
-      "alis": 4.9122,
-      "satis": 4.9141,
-      "degisimYuzde": 0.93
+      "alis": 4.8978,
+      "satis": 4.9,
+      "degisimYuzde": 0.64
     },
     {
       "kod": "NOK",
-      "alis": 5.1509,
-      "satis": 5.1536,
-      "degisimYuzde": 0.32
+      "alis": 5.1354,
+      "satis": 5.1378,
+      "degisimYuzde": 0.02
     },
     {
       "kod": "JPY",
-      "alis": 0.3178,
-      "satis": 0.3186,
-      "degisimYuzde": 0.44
+      "alis": 0.3175,
+      "satis": 0.3183,
+      "degisimYuzde": 0.35
     },
     {
       "kod": "KWD",
-      "alis": 165.1077,
-      "satis": 165.67,
-      "degisimYuzde": 0.22
+      "alis": 165.1648,
+      "satis": 165.7203,
+      "degisimYuzde": 0.26
     },
     {
       "kod": "ZAR",
-      "alis": 2.9208,
-      "satis": 2.9229,
-      "degisimYuzde": 0.85
+      "alis": 2.9306,
+      "satis": 2.9329,
+      "degisimYuzde": 1.19
     },
     {
       "kod": "BHD",
-      "alis": 135.8087,
-      "satis": 135.8198,
-      "degisimYuzde": 0.22
+      "alis": 135.8359,
+      "satis": 135.8625,
+      "degisimYuzde": 0.24
     },
     {
       "kod": "LYD",
-      "alis": 7.8777,
-      "satis": 7.8784,
-      "degisimYuzde": 0.68
+      "alis": 7.8923,
+      "satis": 7.8938,
+      "degisimYuzde": 0.87
     },
     {
       "kod": "SAR",
-      "alis": 13.6355,
-      "satis": 13.6409,
-      "degisimYuzde": 0.22
+      "alis": 13.6396,
+      "satis": 13.6452,
+      "degisimYuzde": 0.25
     },
     {
       "kod": "IQD",
-      "alis": 0.0335,
-      "satis": 0.0335,
-      "degisimYuzde": -0.67
+      "alis": 0.0338,
+      "satis": 0.0338,
+      "degisimYuzde": 0.14
     },
     {
       "kod": "ILS",
-      "alis": 15.4126,
-      "satis": 15.4139,
-      "degisimYuzde": 0.24
+      "alis": 15.4176,
+      "satis": 15.4207,
+      "degisimYuzde": 0.28
     },
     {
       "kod": "MXN",
-      "alis": 2.5649,
-      "satis": 2.5651,
-      "degisimYuzde": 0.52
+      "alis": 2.574,
+      "satis": 2.5745,
+      "degisimYuzde": 0.88
     },
     {
       "kod": "HUF",
-      "alis": 0.1507,
-      "satis": 0.1507,
-      "degisimYuzde": 1.21
+      "alis": 0.1501,
+      "satis": 0.1502,
+      "degisimYuzde": 0.87
     },
     {
       "kod": "NZD",
-      "alis": 27.6099,
-      "satis": 27.6122,
-      "degisimYuzde": 0.97
+      "alis": 27.5709,
+      "satis": 27.5763,
+      "degisimYuzde": 0.83
     },
     {
       "kod": "BRL",
-      "alis": 8.8686,
-      "satis": 8.8693,
-      "degisimYuzde": 0.24
+      "alis": 8.9292,
+      "satis": 8.931,
+      "degisimYuzde": 0.93
     },
     {
       "kod": "IDR",
       "alis": 0.0028,
       "satis": 0.0028,
-      "degisimYuzde": 0.15
-    },
-    {
-      "kod": "CZK",
-      "alis": 2.2649,
-      "satis": 2.2651,
-      "degisimYuzde": 0.99
-    },
-    {
-      "kod": "PLN",
-      "alis": 12.3837,
-      "satis": 12.3847,
-      "degisimYuzde": 0.94
-    },
-    {
-      "kod": "RON",
-      "alis": 10.3615,
-      "satis": 10.3682,
-      "degisimYuzde": 0.9
-    },
-    {
-      "kod": "CNY",
-      "alis": 7.6642,
-      "satis": 7.6665,
-      "degisimYuzde": 0.28
-    },
-    {
-      "kod": "ARS",
-      "alis": 0.0315,
-      "satis": 0.0315,
       "degisimYuzde": 0.22
     },
     {
+      "kod": "CZK",
+      "alis": 2.2561,
+      "satis": 2.2565,
+      "degisimYuzde": 0.6
+    },
+    {
+      "kod": "PLN",
+      "alis": 12.3635,
+      "satis": 12.3659,
+      "degisimYuzde": 0.78
+    },
+    {
+      "kod": "RON",
+      "alis": 10.3215,
+      "satis": 10.3296,
+      "degisimYuzde": 0.52
+    },
+    {
+      "kod": "CNY",
+      "alis": 7.6598,
+      "satis": 7.6622,
+      "degisimYuzde": 0.22
+    },
+    {
+      "kod": "ARS",
+      "alis": 0.0314,
+      "satis": 0.0314,
+      "degisimYuzde": 0.15
+    },
+    {
       "kod": "ALL",
-      "alis": 0.6196,
-      "satis": 0.6196,
-      "degisimYuzde": 0.9
+      "alis": 0.617,
+      "satis": 0.6171,
+      "degisimYuzde": 0.47
     },
     {
       "kod": "AZN",
-      "alis": 30.1208,
-      "satis": 30.1232,
+      "alis": 30.1188,
+      "satis": 30.1247,
       "degisimYuzde": 0.21
     },
     {
       "kod": "BAM",
-      "alis": 28.46,
-      "satis": 28.4624,
-      "degisimYuzde": 0.22
+      "alis": 28.3526,
+      "satis": 28.3582,
+      "degisimYuzde": -0.15
     },
     {
       "kod": "CLP",
-      "alis": 0.0492,
-      "satis": 0.0492,
-      "degisimYuzde": 0.13
+      "alis": 0.0497,
+      "satis": 0.0497,
+      "degisimYuzde": 1.09
     },
     {
       "kod": "COP",
-      "alis": 0.0144,
-      "satis": 0.0144,
-      "degisimYuzde": -0.02
+      "alis": 0.0146,
+      "satis": 0.0146,
+      "degisimYuzde": 0.92
     },
     {
       "kod": "CRC",
-      "alis": 0.1155,
-      "satis": 0.1155,
-      "degisimYuzde": 0.3
+      "alis": 0.1156,
+      "satis": 0.1156,
+      "degisimYuzde": 0.37
     },
     {
       "kod": "DZD",
-      "alis": 0.3689,
-      "satis": 0.3689,
-      "degisimYuzde": 0.27
+      "alis": 0.3683,
+      "satis": 0.3684,
+      "degisimYuzde": 0.11
     },
     {
       "kod": "EGP",
-      "alis": 0.9441,
-      "satis": 0.9441,
+      "alis": 0.944,
+      "satis": 0.9442,
       "degisimYuzde": 0.19
     },
     {
       "kod": "HKD",
-      "alis": 6.5389,
-      "satis": 6.5394,
+      "alis": 6.539,
+      "satis": 6.5402,
       "degisimYuzde": 0.25
     },
     {
       "kod": "ISK",
-      "alis": 0.406,
-      "satis": 0.406,
-      "degisimYuzde": 0.84
+      "alis": 0.4039,
+      "satis": 0.4039,
+      "degisimYuzde": 0.33
     },
     {
       "kod": "KRW",
       "alis": 0.0386,
       "satis": 0.0386,
-      "degisimYuzde": 0.69
+      "degisimYuzde": 0.72
     },
     {
       "kod": "KZT",
       "alis": 0.1088,
-      "satis": 0.1089,
-      "degisimYuzde": -0.56
+      "satis": 0.1088,
+      "degisimYuzde": -0.59
     },
     {
       "kod": "LBP",
       "alis": 0.0006,
       "satis": 0.0006,
-      "degisimYuzde": -0.53
+      "degisimYuzde": 0.27
     },
     {
       "kod": "LKR",
       "alis": 0.1539,
       "satis": 0.1539,
-      "degisimYuzde": 0.25
+      "degisimYuzde": 0.24
     },
     {
       "kod": "MAD",
-      "alis": 5.033,
-      "satis": 5.0334,
-      "degisimYuzde": 0.58
+      "alis": 5.0125,
+      "satis": 5.0135,
+      "degisimYuzde": 0.18
     },
     {
       "kod": "MDL",
-      "alis": 2.7766,
-      "satis": 2.7768,
-      "degisimYuzde": 0.33
+      "alis": 2.7504,
+      "satis": 2.751,
+      "degisimYuzde": -0.6
     },
     {
       "kod": "MKD",
-      "alis": 0.9001,
-      "satis": 0.9001,
-      "degisimYuzde": 0.44
+      "alis": 0.8978,
+      "satis": 0.898,
+      "degisimYuzde": 0.2
     },
     {
       "kod": "MYR",
-      "alis": 12.2771,
-      "satis": 12.2781,
-      "degisimYuzde": -0.37
+      "alis": 12.2713,
+      "satis": 12.2737,
+      "degisimYuzde": -0.41
     },
     {
       "kod": "OMR",
-      "alis": 133.1737,
-      "satis": 133.1847,
+      "alis": 133.1651,
+      "satis": 133.1912,
       "degisimYuzde": 0.21
     },
     {
       "kod": "PEN",
-      "alis": 14.6846,
-      "satis": 14.6858,
-      "degisimYuzde": -0.39
+      "alis": 14.7599,
+      "satis": 14.7628,
+      "degisimYuzde": 0.13
     },
     {
       "kod": "PHP",
-      "alis": 0.7991,
-      "satis": 0.7992,
-      "degisimYuzde": 0.41
+      "alis": 0.7998,
+      "satis": 0.8,
+      "degisimYuzde": 0.5
     },
     {
       "kod": "PKR",
-      "alis": 0.1781,
-      "satis": 0.19,
-      "degisimYuzde": 0.22
+      "alis": 0.1794,
+      "satis": 0.1915,
+      "degisimYuzde": 0.27
     },
     {
       "kod": "QAR",
-      "alis": 13.3967,
-      "satis": 14.4514,
-      "degisimYuzde": -0.82
+      "alis": 13.5033,
+      "satis": 14.5712,
+      "degisimYuzde": -0.02
     },
     {
       "kod": "RSD",
-      "alis": 0.4708,
-      "satis": 0.472,
-      "degisimYuzde": 0.66
+      "alis": 0.4685,
+      "satis": 0.47,
+      "degisimYuzde": 0.21
     },
     {
       "kod": "SGD",
-      "alis": 39.5194,
-      "satis": 39.5227,
-      "degisimYuzde": 0.38
+      "alis": 39.4833,
+      "satis": 39.4911,
+      "degisimYuzde": 0.29
     },
     {
       "kod": "SYP",
       "alis": 0.4197,
-      "satis": 0.4197,
-      "degisimYuzde": 0.21
+      "satis": 0.4198,
+      "degisimYuzde": 0.22
     },
     {
       "kod": "THB",
-      "alis": 1.5102,
-      "satis": 1.5103,
-      "degisimYuzde": 0.7
+      "alis": 1.5072,
+      "satis": 1.5075,
+      "degisimYuzde": 0.5
     },
     {
       "kod": "TWD",
-      "alis": 1.5484,
-      "satis": 1.5485,
+      "alis": 1.5483,
+      "satis": 1.5486,
       "degisimYuzde": 0.21
     },
     {
       "kod": "UAH",
-      "alis": 1.1305,
-      "satis": 1.1306,
-      "degisimYuzde": 0.18
+      "alis": 1.1313,
+      "satis": 1.1316,
+      "degisimYuzde": 0.26
     },
     {
       "kod": "UYU",
-      "alis": 1.23,
-      "satis": 1.2301,
-      "degisimYuzde": -0.63
+      "alis": 1.2395,
+      "satis": 1.2397,
+      "degisimYuzde": 0.14
     },
     {
       "kod": "GEL",
-      "alis": 19.6943,
-      "satis": 19.696,
+      "alis": 19.6931,
+      "satis": 19.6969,
       "degisimYuzde": -0.17
     },
     {
       "kod": "TND",
-      "alis": 16.6521,
-      "satis": 16.6535,
-      "degisimYuzde": 1.36
+      "alis": 16.7163,
+      "satis": 16.7196,
+      "degisimYuzde": 1.75
     },
     {
       "kod": "BGN",
@@ -377,19 +376,19 @@
       "kod": "VND",
       "alis": 0.002,
       "satis": 0.002,
-      "degisimYuzde": 0.19
+      "degisimYuzde": 0.15
     }
   ],
   "dovizKaynak": "kur.doviz.com",
-  "bist100": 10672.7,
-  "petrol": 85.84,
-  "ons": 3726.24,
+  "bist100": 10775.95,
+  "petrol": 84.99,
+  "ons": 3696.96,
   "piyasaKaynak": "www.doviz.com",
-  "gumusa": 68.48,
-  "gumuss": 78.11,
+  "gumusa": 69.12,
+  "gumuss": 76.68,
   "gumusKaynak": "Harem (altin.doviz.com)",
   "kaynaklar": {
-    "zaman": "2026-12-11T09:33:44.339Z",
+    "zaman": "2026-12-11T16:10:35.685Z",
     "site": "doviz.com",
     "kaynaklar": [
       {
@@ -399,57 +398,57 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6134.3,
-            "satis": 6135.22,
-            "degisim": 1.12
+            "alis": 6092.23,
+            "satis": 6093.15,
+            "degisim": 0.43
           },
           {
             "ad": "Çeyrek Altın",
-            "alis": 10002,
-            "satis": 10099,
-            "degisim": 0.64
+            "alis": 9961,
+            "satis": 10085,
+            "degisim": 0.5
           },
           {
             "ad": "Yarım Altın",
-            "alis": 19819,
-            "satis": 20168,
-            "degisim": 0.61
+            "alis": 19738,
+            "satis": 20139,
+            "degisim": 0.46
           },
           {
             "ad": "Tam Altın",
-            "alis": 39792,
-            "satis": 40244,
-            "degisim": 0.69
+            "alis": 39629,
+            "satis": 40185,
+            "degisim": 0.54
           },
           {
             "ad": "Ata Altın",
-            "alis": 41084,
-            "satis": 41355,
-            "degisim": 0.76
+            "alis": 40916,
+            "satis": 41295,
+            "degisim": 0.62
           },
           {
             "ad": "22 Ayar Bilezik",
-            "alis": 5599.02,
-            "satis": 5783.56,
-            "degisim": 0.76
+            "alis": 5575.73,
+            "satis": 5774.8,
+            "degisim": 0.6
           },
           {
             "ad": "14 Ayar Bilezik",
-            "alis": 3356.78,
-            "satis": 4513.1,
-            "degisim": 0.67
+            "alis": 3342.45,
+            "satis": 4507.04,
+            "degisim": 0.53
           },
           {
             "ad": "Gremse Altın",
-            "alis": 99095,
-            "satis": 100686,
-            "degisim": 0.76
+            "alis": 98688,
+            "satis": 100540,
+            "degisim": 0.62
           },
           {
             "ad": "Gram Gümüş",
-            "alis": 71.96,
-            "satis": 72.04,
-            "degisim": 0.63
+            "alis": 70.81,
+            "satis": 70.89,
+            "degisim": -0.98
           }
         ]
       },
@@ -460,9 +459,9 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6124.19,
-            "satis": 6198.7,
-            "degisim": 0.76
+            "alis": 6099.05,
+            "satis": 6189.67,
+            "degisim": 0.62
           }
         ]
       },
@@ -473,93 +472,93 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6124.19,
-            "satis": 6198.7,
-            "degisim": 0.76
+            "alis": 6099.05,
+            "satis": 6189.67,
+            "degisim": 0.62
           },
           {
             "ad": "Çeyrek Altın",
-            "alis": 10002,
-            "satis": 10099,
-            "degisim": 0.64
+            "alis": 9961,
+            "satis": 10085,
+            "degisim": 0.5
           },
           {
             "ad": "Eski Çeyrek Altın",
-            "alis": 10002,
-            "satis": 10081,
-            "degisim": 0.58
+            "alis": 9961,
+            "satis": 10066,
+            "degisim": 0.43
           },
           {
             "ad": "Yarım Altın",
-            "alis": 19819,
-            "satis": 20168,
-            "degisim": 0.61
+            "alis": 19738,
+            "satis": 20139,
+            "degisim": 0.46
           },
           {
             "ad": "Eski Yarım Altın",
-            "alis": 19819,
-            "satis": 20137,
-            "degisim": 0.76
+            "alis": 19738,
+            "satis": 20108,
+            "degisim": 0.62
           },
           {
             "ad": "Tam Altın",
-            "alis": 39792,
-            "satis": 40244,
-            "degisim": 0.69
+            "alis": 39629,
+            "satis": 40185,
+            "degisim": 0.54
           },
           {
             "ad": "Eski Tam Altın",
-            "alis": 39792,
-            "satis": 40151,
-            "degisim": 0.76
+            "alis": 39629,
+            "satis": 40093,
+            "degisim": 0.62
           },
           {
             "ad": "Ata Altın",
-            "alis": 41084,
-            "satis": 41355,
-            "degisim": 0.76
+            "alis": 40916,
+            "satis": 41295,
+            "degisim": 0.62
           },
           {
             "ad": "Eski Ata Altın",
-            "alis": 40961,
-            "satis": 41201,
-            "degisim": 0.76
+            "alis": 40793,
+            "satis": 41141,
+            "degisim": 0.62
           },
           {
             "ad": "22 Ayar Bilezik",
-            "alis": 5599.02,
-            "satis": 5783.56,
-            "degisim": 0.76
+            "alis": 5575.73,
+            "satis": 5774.8,
+            "degisim": 0.6
           },
           {
             "ad": "14 Ayar Bilezik",
-            "alis": 3356.78,
-            "satis": 4513.1,
-            "degisim": 0.67
+            "alis": 3342.45,
+            "satis": 4507.04,
+            "degisim": 0.53
           },
           {
             "ad": "Gremse Altın",
-            "alis": 99095,
-            "satis": 100686,
-            "degisim": 0.76
+            "alis": 98688,
+            "satis": 100540,
+            "degisim": 0.62
           },
           {
             "ad": "Eski Gremse Altın",
-            "alis": 99095,
-            "satis": 100069,
-            "degisim": 0.76
+            "alis": 98688,
+            "satis": 99923,
+            "degisim": 0.62
           },
           {
             "ad": "Gram Gümüş",
-            "alis": 68.49,
-            "satis": 78.13,
-            "degisim": 0.39
+            "alis": 69.12,
+            "satis": 76.68,
+            "degisim": -1.48
           },
           {
             "ad": "Ons Altın",
-            "alis": 3726.08,
-            "satis": 3726.49,
-            "degisim": 0.9
+            "alis": 3700.86,
+            "satis": 3701.27,
+            "degisim": 0.22
           }
         ]
       },
@@ -570,51 +569,51 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6125,
-            "satis": 6285,
-            "degisim": 0.72
+            "alis": 6093,
+            "satis": 6265,
+            "degisim": 0.4
           },
           {
             "ad": "Çeyrek Altın",
-            "alis": 9994,
-            "satis": 10500,
-            "degisim": 0.67
+            "alis": 9941,
+            "satis": 10465,
+            "degisim": 0.34
           },
           {
             "ad": "Yarım Altın",
-            "alis": 19889,
-            "satis": 21005,
-            "degisim": 0.67
+            "alis": 19784,
+            "satis": 20940,
+            "degisim": 0.36
           },
           {
             "ad": "Tam Altın",
-            "alis": 39668,
-            "satis": 42015,
-            "degisim": 0.68
+            "alis": 39458,
+            "satis": 41875,
+            "degisim": 0.35
           },
           {
             "ad": "Ata Altın",
-            "alis": 40798,
-            "satis": 43635,
-            "degisim": 0.69
+            "alis": 40581,
+            "satis": 43490,
+            "degisim": 0.36
           },
           {
             "ad": "22 Ayar Bilezik",
-            "alis": 5607,
-            "satis": 6020,
-            "degisim": 0.67
+            "alis": 5577,
+            "satis": 6000,
+            "degisim": 0.33
           },
           {
             "ad": "14 Ayar Bilezik",
-            "alis": 3475,
-            "satis": 3940,
-            "degisim": 0.64
+            "alis": 3456,
+            "satis": 3925,
+            "degisim": 0.26
           },
           {
             "ad": "Gremse Altın",
-            "alis": 98255,
-            "satis": 104815,
-            "degisim": 0.69
+            "alis": 97732,
+            "satis": 104475,
+            "degisim": 0.36
           }
         ]
       },
@@ -625,33 +624,33 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6142,
-            "satis": 6191,
-            "degisim": 0.96
+            "alis": 6114,
+            "satis": 6165,
+            "degisim": 0.54
           },
           {
             "ad": "Çeyrek Altın",
-            "alis": 9969,
-            "satis": 10132,
-            "degisim": 0.95
+            "alis": 9924,
+            "satis": 10091,
+            "degisim": 0.54
           },
           {
             "ad": "Yarım Altın",
-            "alis": 19877,
-            "satis": 20265,
-            "degisim": 0.95
+            "alis": 19786,
+            "satis": 20182,
+            "degisim": 0.54
           },
           {
             "ad": "Tam Altın",
-            "alis": 39692,
-            "satis": 40221,
-            "degisim": 0.95
+            "alis": 39511,
+            "satis": 40057,
+            "degisim": 0.54
           },
           {
             "ad": "Ata Altın",
-            "alis": 40923,
-            "satis": 41395,
-            "degisim": 0.95
+            "alis": 40736,
+            "satis": 41226,
+            "degisim": 0.54
           }
         ]
       },
@@ -662,8 +661,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6011.95,
-            "satis": 6207.27
+            "alis": 5974.67,
+            "satis": 6169.13
           }
         ]
       },
@@ -674,8 +673,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6075.24,
-            "satis": 6131.29
+            "alis": 6029.58,
+            "satis": 6085.47
           }
         ]
       },
@@ -686,8 +685,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 5976.09,
-            "satis": 6213.57
+            "alis": 5935.24,
+            "satis": 6409.15
           }
         ]
       },
@@ -698,8 +697,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6037.7,
-            "satis": 6149.4
+            "alis": 5982.85,
+            "satis": 6114.93
           }
         ]
       },
@@ -710,8 +709,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6038.67,
-            "satis": 6139.56
+            "alis": 5442.44,
+            "satis": 6643.28
           }
         ]
       },
@@ -722,8 +721,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 5997.71,
-            "satis": 6202.56
+            "alis": 5469.28,
+            "satis": 6682.3
           }
         ]
       },
@@ -734,8 +733,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6035.2,
-            "satis": 6204.07
+            "alis": 5906.33,
+            "satis": 6240.1
           }
         ]
       },
@@ -746,8 +745,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6018.54,
-            "satis": 6151.83
+            "alis": 5971.38,
+            "satis": 6104.9
           }
         ]
       },
@@ -758,8 +757,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6074.43,
-            "satis": 6114.58
+            "alis": 6027.04,
+            "satis": 6066.9
           }
         ]
       },
@@ -770,8 +769,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6044.03,
-            "satis": 6115.14
+            "alis": 5181.57,
+            "satis": 6160.7
           }
         ]
       },
@@ -782,8 +781,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6058.19,
-            "satis": 6174.92
+            "alis": 5929.68,
+            "satis": 6326.29
           }
         ]
       },
@@ -794,8 +793,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6074.94,
-            "satis": 6130.75
+            "alis": 6028.6,
+            "satis": 6084.76
           }
         ]
       },
@@ -806,8 +805,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6038.19,
-            "satis": 6223.66
+            "alis": 5880.69,
+            "satis": 6293.45
           }
         ]
       },
@@ -818,8 +817,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6095.03,
-            "satis": 6143.89
+            "alis": 6029.93,
+            "satis": 6151.13
           }
         ]
       },
@@ -830,8 +829,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6032.86,
-            "satis": 6215.45
+            "alis": 5741.76,
+            "satis": 6637.26
           }
         ]
       },
@@ -842,8 +841,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6096.5,
-            "satis": 6139.27
+            "alis": 6032.98,
+            "satis": 6146.9
           }
         ]
       },
@@ -854,8 +853,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6024.68,
-            "satis": 6472.01
+            "alis": 5928.44,
+            "satis": 6511.67
           }
         ]
       },
@@ -866,8 +865,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 5949.24,
-            "satis": 6282.52
+            "alis": 5839.77,
+            "satis": 6293.58
           }
         ]
       },
@@ -878,8 +877,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 5985.22,
-            "satis": 6187.3
+            "alis": 5662.61,
+            "satis": 6455.75
           }
         ]
       },
@@ -890,8 +889,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6033.16,
-            "satis": 6192.18
+            "alis": 5979.8,
+            "satis": 6154.59
           }
         ]
       },
@@ -902,8 +901,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6068.13,
-            "satis": 6111.07
+            "alis": 6014.52,
+            "satis": 6069.72
           }
         ]
       },
@@ -914,8 +913,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6073.97,
-            "satis": 6173.97
+            "alis": 5888.35,
+            "satis": 6238.35
           }
         ]
       },
@@ -926,8 +925,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6111.3,
-            "satis": 6137.15
+            "alis": 6014.44,
+            "satis": 6142.95
           }
         ]
       },
@@ -938,8 +937,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6015.42,
-            "satis": 6199.47
+            "alis": 5817.87,
+            "satis": 6310.65
           }
         ]
       },
@@ -950,8 +949,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6021.42,
-            "satis": 6217.12
+            "alis": 5974.58,
+            "satis": 6170.63
           }
         ]
       },
@@ -962,8 +961,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6055.63,
-            "satis": 6178.23
+            "alis": 5737.51,
+            "satis": 6634.51
           }
         ]
       },
@@ -974,8 +973,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6064.19,
-            "satis": 6119.02
+            "alis": 5986.83,
+            "satis": 6095.57
           }
         ]
       },
@@ -986,8 +985,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6019.69,
-            "satis": 6200.2
+            "alis": 5854.24,
+            "satis": 6229.64
           }
         ]
       },
@@ -998,8 +997,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6085.61,
-            "satis": 6208.49
+            "alis": 5842.71,
+            "satis": 6688.08
           }
         ]
       },
@@ -1010,8 +1009,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6048.88,
-            "satis": 6171.01
+            "alis": 5813.5,
+            "satis": 6654.64
           }
         ]
       },
@@ -1022,26 +1021,44 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6068.3,
-            "satis": 6260.97
+            "alis": 5399.35,
+            "satis": 6809.29
           }
         ]
       }
     ]
   },
-  "guncellemeZamani": "2026-12-11T09:33:44.341Z",
-  "gram24a": 6110,
-  "gram24s": 6190,
-  "gram24_1g_a": 6130,
-  "gram24_1g_s": 6430,
-  "gram22a": 5560,
+  "guncellemeZamani": "2026-12-11T16:10:35.687Z",
+  "gram24a": 6130,
+  "gram24s": 6180,
+  "gram24_1g_a": 6120,
+  "gram24_1g_s": 6420,
+  "gram22a": 5570,
   "gram22s": 6120,
-  "ceyreka": 9970,
-  "ceyreks": 10470,
-  "yarima": 19940,
-  "yarims": 20940,
-  "ataa": 40650,
-  "atas": 42150,
-  "altinKaynak": "api.ekeo.com.tr",
-  "altinZamani": "2026-12-10T18:59:15.587Z"
+  "ceyreka": 9950,
+  "ceyreks": 10450,
+  "yarima": 19880,
+  "yarims": 20870,
+  "ataa": 40640,
+  "atas": 42130,
+  "altinKaynak": "harem-elazig-tahmini",
+  "altinZamani": "2026-12-11T16:10:00.000Z",
+  "altinKaynakAdi": "Elazığ tahmini (Harem)",
+  "bazFiyat": 6189.67,
+  "katsayilar": {
+    "gram24a": 0.99,
+    "gram24s": 0.999,
+    "gram24_1g_a": 0.989,
+    "gram24_1g_s": 1.038,
+    "gram22a": 0.89949,
+    "gram22s": 0.988,
+    "ceyreka": 1.6078,
+    "ceyreks": 1.688,
+    "yarima": 3.211,
+    "yarims": 3.372,
+    "ataa": 6.566,
+    "atas": 6.807
+  },
+  "katsayiKaynagi": "yonetici",
+  "katsayiZamani": "2026-12-11T13:37:41.751Z"
 }
