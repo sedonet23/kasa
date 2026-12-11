@@ -23,7 +23,7 @@ ve ortak fiyat geçmişinden kayıt silebilir.
 
 | Veri | Kaynak |
 |---|---|
-| Altın | `kasam-altin-api` worker (ekeo) |
+| Altın | `kasam-altin-api` worker: Harem gram fiyatından Elazığ tahmini (kod: `worker/kasam-altin-api.js`; ekeo 11.12.2026'da erişimi kapattı) |
 | Döviz, BIST, Brent, Ons | `kasam-piyasa` worker (doviz.com) |
 | Gram gümüş | `kasam-kaydedici` worker → yoksa `veri/kasam-veri.json` |
 | Yedek veri | `veri/kasam-veri.json` (GitHub Actions, `scripts/veri-cek.js`) |

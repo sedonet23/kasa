@@ -1,6 +1,6 @@
 // Kasam fiyat kaydedici — Cloudflare Worker
 //
-// Ne yapar: Her çalıştığında altın fiyatlarını (kasam-altin-api, kaynağı ekeo) ve gram gümüş
+// Ne yapar: Her çalıştığında altın fiyatlarını (kasam-altin-api: Harem'den Elazığ tahmini) ve gram gümüş
 // fiyatını (altin.doviz.com, önce Harem kuyumcu fiyatı) alır.
 //   • Altın fiyatları en son kayıttan farklıysa Firestore'da fiyatGunluk/<gün> dokümanına ekler;
 //     aynıysa kayıt yapmaz (yalnızca değişiklikler kaydedilir). Gümüş kayda yazılır ama

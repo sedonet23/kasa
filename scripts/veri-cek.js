@@ -42,7 +42,7 @@ async function duzMetinAl(url, zamanAsimiMs, maxUzunluk) {
 }
 
 // ============================================================
-// ALTIN — kasam-altin-api worker (kaynağı api.ekeo.com.tr)
+// ALTIN — kasam-altin-api worker (Harem gram fiyatından Elazığ tahmini; bkz. worker/kasam-altin-api.js)
 // ============================================================
 async function altinGetir() {
     const r = await fetch('https://kasam-altin-api.sedonet23.workers.dev/', { signal: AbortSignal.timeout(15000) });
@@ -55,7 +55,7 @@ async function altinGetir() {
 
 // ============================================================
 // GÜMÜŞ — altin.doviz.com/gumus (önce Harem kuyumcu fiyatı, yoksa piyasa)
-// ekeo gümüş fiyatı vermiyor. Aynı çözümleme worker/kasam-kaydedici.js'de de var.
+// Altın kaynağı gümüş fiyatı vermiyor. Aynı çözümleme worker/kasam-kaydedici.js'de de var.
 // ============================================================
 async function gumusGetir() {
     const text = await duzMetinAl('https://altin.doviz.com/gumus', 15000, 400000);

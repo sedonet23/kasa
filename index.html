@@ -2955,7 +2955,7 @@
         }
 
         // ===== GÜMÜŞ FİYATI =====
-        // ekeo gümüş fiyatı vermiyor. Sıra: fiyat kaydedici Worker'ın nabız dokümanı
+        // Altın kaynağı gümüş fiyatı vermiyor. Sıra: fiyat kaydedici Worker'ın nabız dokümanı
         // (ayarlar/kaydedici, en fazla 5 dk eski) → GitHub Actions yedek JSON'u → son bilinen.
         let kaydediciNabzi = null;
         let gumusYedekSonDeneme = 0;
@@ -3021,13 +3021,15 @@
                 return f;
             };
 
-            // 1. KADEME: Worker (fiyatı o anda ekeo'dan okur)
+            // 1. KADEME: Worker (Harem'in gram fiyatından Elazığ tahmini; ekeo 11.12.2026'da erişimi kapattı)
             let veriZamani = null;
+            let tahminiFiyat = false;
             try {
                 const response = await fetchYenidenDene("https://kasam-altin-api.sedonet23.workers.dev/");
                 const data = await response.json();
                 canliFiyatlar = { ...altiniIsle(data), ...gumusKoru() };
                 veriZamani = data.guncellemeZamani;
+                tahminiFiyat = /tahmini/.test(data.altinKaynak || '');
                 basarili = true;
                 kaynak = 'worker';
             } catch (error) {
@@ -3041,6 +3043,7 @@
                     const yedekData = await yedekResponse.json();
                     canliFiyatlar = { ...altiniIsle(yedekData), ...gumusKoru(yedekData) };
                     veriZamani = yedekData.altinZamani || yedekData.guncellemeZamani;
+                    tahminiFiyat = /tahmini/.test(yedekData.altinKaynak || '');
                     basarili = true;
                     kaynak = 'yedek';
                 } catch (yedekHata) {
@@ -3077,7 +3080,7 @@
             const updateEl = document.getElementById("updateTime");
             if (updateEl) {
                 if (basarili) {
-                    updateEl.innerText = kaynak === 'yedek' ? `Yedek kaynak • ${zaman}` : `Canlı fiyat • ${zaman}`;
+                    updateEl.innerText = (kaynak === 'yedek' ? 'Yedek kaynak' : 'Canlı fiyat') + (tahminiFiyat ? ' (Elazığ tahmini)' : '') + ` • ${zaman}`;
                     updateEl.style.color = "";
                 } else {
                     const sonZamanStr = localStorage.getItem("kasam_son_fiyat_zamani");
@@ -6211,7 +6214,7 @@
 
         function naIsim(t) { return NA_ISIM[t] || turBilgi(t).isim; }
 
-        // Fiyat kaynağı: 'kasam' uygulamanın kendi fiyatları (Ekeo); diğerleri "Diğer kaynaklar"dan
+        // Fiyat kaynağı: 'kasam' uygulamanın kendi fiyatları; diğerleri "Diğer kaynaklar"dan
         // (Harem, Kapalıçarşı, bankalar...). Döviz her zaman Döviz sayfasındaki kurla çevrilir.
         const NA_KAYNAK_URUNU = { gram24: ['Gram Altın'], gram22: ['22 Ayar Bilezik'], ceyrek: ['Çeyrek Altın'], yarim: ['Yarım Altın'], ata: ['Tam Altın', 'Ata Altın'], gumus: ['Gram Gümüş'] };
         function naKaynak() {
@@ -6242,7 +6245,7 @@
         function naKaynakCiz() {
             const secim = document.getElementById('naKaynakSec');
             const k = naKaynak();
-            let html = `<option value="kasam" ${naDurum.kaynak === 'kasam' ? 'selected' : ''}>Kasam (Ekeo)</option>` + kaynakSecenekHtml(naDurum.kaynak);
+            let html = `<option value="kasam" ${naDurum.kaynak === 'kasam' ? 'selected' : ''}>Kasam</option>` + kaynakSecenekHtml(naDurum.kaynak);
             // Kaynak verisi henüz gelmediyse seçimi kaybetmemek için adıyla göster
             if (naDurum.kaynak !== 'kasam' && !k) html += `<option value="${esc(naDurum.kaynak)}" selected>${esc(naDurum.kaynakAd || naDurum.kaynak)}</option>`;
             secim.innerHTML = html;
