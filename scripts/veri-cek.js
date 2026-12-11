@@ -147,16 +147,10 @@ async function sarrafiyeIncele() {
     const html = await r.text();
     console.log('INCELE durum', r.status, 'uzunluk', html.length);
     for (const m of html.matchAll(/<script[^>]*src=["']([^"']+)["']/gi)) console.log('INCELE src', m[1]);
-    const desen = /(fetch\s*\(|XMLHttpRequest|\$\.(ajax|get|getJSON)|axios|firebase|script\.google|googleapis|\.json|\/api\/|wss?:\/\/|https?:\/\/[a-z0-9.-]+\/[^"'\s)]*)/gi;
-    const goruldu = new Set();
-    for (const m of html.matchAll(desen)) {
-        const parca = html.slice(Math.max(0, m.index - 60), m.index + 140).replace(/\s+/g, ' ');
-        const anahtar = parca.slice(40, 120);
-        if (goruldu.has(anahtar) || /blogger\.googleusercontent|blogblog|gstatic|schema\.org|w3\.org|sarrafiye\.net\/20|fonts\./.test(parca)) continue;
-        goruldu.add(anahtar);
-        if (goruldu.size > 60) break;
-        console.log('INCELE ~', parca);
-    }
+    const bloklar = [...html.matchAll(/<script(?![^>]*src)[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]).filter(b => /loadSheetData|socket|io\(/.test(b));
+    console.log('INCELE blok sayısı', bloklar.length, bloklar.map(b => b.length).join(','));
+    const metin = bloklar.join('\n/*----*/\n');
+    for (let k = 0; k < metin.length && k < 60000; k += 400) console.log('INCELE|' + metin.slice(k, k + 400).replace(/\n/g, '⏎'));
 }
 
 async function calistir() {
