@@ -141,20 +141,7 @@ async function kaynaklarGetir() {
     return veri;
 }
 
-// GEÇİCİ İNCELEME: elazig.sarrafiye.net fiyatları hangi adresten yüklüyor (bir kez çalışıp silinecek)
-async function sarrafiyeIncele() {
-    const r = await fetch('https://elazig.sarrafiye.net/', { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0' } });
-    const html = await r.text();
-    console.log('INCELE durum', r.status, 'uzunluk', html.length);
-    for (const m of html.matchAll(/<script[^>]*src=["']([^"']+)["']/gi)) console.log('INCELE src', m[1]);
-    const bloklar = [...html.matchAll(/<script(?![^>]*src)[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]).filter(b => /loadSheetData|socket|io\(/.test(b));
-    console.log('INCELE blok sayısı', bloklar.length, bloklar.map(b => b.length).join(','));
-    const metin = bloklar.join('\n/*----*/\n');
-    for (let k = 0; k < metin.length && k < 60000; k += 400) console.log('INCELE|' + metin.slice(k, k + 400).replace(/\n/g, '⏎'));
-}
-
 async function calistir() {
-    try { await sarrafiyeIncele(); } catch (e) { console.log('INCELE hata', e.message); }
     const sonuc = {};
 
     const [altinSonuc, dovizSonuc, piyasaSonuc, gumusSonuc, kaynakSonuc] = await Promise.allSettled([
