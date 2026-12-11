@@ -689,6 +689,8 @@
         /* Pencere açıkken arka sayfa kaymaz; arkası kararır, dokununca pencere kapanır */
         .modal-arka { display: none; position: fixed; inset: 0; z-index: 1090; background: rgba(0, 0, 0, 0.6); touch-action: none; }
         html.pencere-acik, html.pencere-acik body { overflow: hidden; overscroll-behavior: none; }
+        /* Klavye açıkken pencere görünen alana (klavyenin üstüne) sığar ve kendi içinde kayar */
+        .modal.klavyede { box-sizing: border-box; top: var(--gorunen-ust) !important; transform: translateX(-50%) !important; max-height: var(--gorunen-yukseklik) !important; overflow-y: auto !important; }
         .modal {
             overscroll-behavior: contain;
             display: none;
@@ -7465,6 +7467,32 @@
             if (m.id === 'cikisModal') geriBekcisiKur();
             return true;
         }
+        // Klavye: Android'de klavye çoğu zaman sayfayı küçültmez, pencerenin altını örter. Pencerede bir
+        // yazı kutusuna dokunulunca pencere görünen alana sığdırılır ve kutu ortaya kaydırılır. Görünen
+        // alan ölçülebiliyorsa (visualViewport) o kullanılır; ölçülemiyorsa klavyenin ekranın yaklaşık
+        // yarısını kapladığı varsayılır.
+        let ilkEkranYuksekligi = window.innerHeight;
+        function pencereyiKlavyeyeSigdir() {
+            const odak = document.activeElement;
+            const modal = odak && odak.closest ? odak.closest('.modal') : null;
+            const yaziKutusu = odak && (odak.tagName === 'TEXTAREA' || (odak.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|range|color|file|hidden)$/.test(odak.type)));
+            document.querySelectorAll('.modal.klavyede').forEach(m => { if (m !== modal || !yaziKutusu) m.classList.remove('klavyede'); });
+            if (!modal || !yaziKutusu || !matchMedia('(pointer: coarse)').matches) return;
+            const vv = window.visualViewport;
+            let yukseklik = vv ? vv.height : window.innerHeight;
+            if (yukseklik > ilkEkranYuksekligi * 0.85) yukseklik = ilkEkranYuksekligi * 0.5;
+            modal.style.setProperty('--gorunen-ust', ((vv ? vv.offsetTop : 0) + 8) + 'px');
+            modal.style.setProperty('--gorunen-yukseklik', Math.max(160, yukseklik - 16) + 'px');
+            modal.classList.add('klavyede');
+            setTimeout(() => { if (document.activeElement === odak) odak.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
+        }
+        document.addEventListener('focusin', pencereyiKlavyeyeSigdir);
+        document.addEventListener('focusout', () => setTimeout(pencereyiKlavyeyeSigdir, 120));
+        if (window.visualViewport) window.visualViewport.addEventListener('resize', () => {
+            if (document.querySelector('.modal.klavyede')) pencereyiKlavyeyeSigdir();
+        });
+        window.addEventListener('orientationchange', () => setTimeout(() => { if (!document.querySelector('.modal.klavyede')) ilkEkranYuksekligi = window.innerHeight; }, 400));
+
         (function () {
             const gozlemci = new MutationObserver(pencereDurumunuGuncelle);
             document.querySelectorAll('.modal, #sideMenu, #pastaPopup').forEach(el => gozlemci.observe(el, { attributes: true, attributeFilter: ['style', 'class'] }));
