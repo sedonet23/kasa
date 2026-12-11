@@ -403,7 +403,6 @@
         .kaynak-ad { font-weight: bold; line-height: 1.2; overflow-wrap: break-word; }
         .kaynak-ad .price-change { display: block; text-align: left; min-width: 0; margin: 2px 0 0; }
         .price-row.kaynak-satir .price-col-item { align-items: flex-end; }
-        #cikisModal { box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.6), 0 10px 25px rgba(0,0,0,0.3); }
 
         /* Fiyat katsayıları (yönetici) */
         .katsayi-baz { font-size: 13px; color: var(--accent-color); margin-bottom: 6px; }
@@ -687,7 +686,11 @@
             margin-left: 5px;
         }
 
+        /* Pencere açıkken arka sayfa kaymaz; arkası kararır, dokununca pencere kapanır */
+        .modal-arka { display: none; position: fixed; inset: 0; z-index: 1090; background: rgba(0, 0, 0, 0.6); touch-action: none; }
+        html.pencere-acik, html.pencere-acik body { overflow: hidden; overscroll-behavior: none; }
         .modal {
+            overscroll-behavior: contain;
             display: none;
             position: fixed;
             top: 50%; left: 50%;
@@ -1776,10 +1779,13 @@
         </div>
     </div>
 
+    <!-- Açık pencerenin arkası: dokununca en son açılan pencere kapanır -->
+    <div id="modalArka" class="modal-arka" onclick="enUstPencereyiKapat()"></div>
+
     <div id="katsayiModal" class="modal" style="max-width: 460px; width: 94%; max-height: 86vh; overflow-y: auto;">
         <h3 style="margin: 0 0 4px; font-size: 17px;">⚖️ Elazığ fiyat katsayıları</h3>
         <div id="katsayiBaz" class="katsayi-baz"></div>
-        <div class="katsayi-not">Fiyat = Harem gram satış × katsayı (10 liraya yuvarlanır). Elazığ Altın uygulamasındaki güncel fiyatları yaz; katsayılar şu anki Harem fiyatına göre hesaplanır.</div>
+        <div class="katsayi-not">Fiyat = Harem gram satış × katsayı (10 liraya, çeyrek 5 liraya yuvarlanır). Elazığ Altın uygulamasındaki güncel fiyatları yaz; katsayılar şu anki Harem fiyatına göre hesaplanır.</div>
         <div class="na-mod-satir katsayi-mod">
             <button class="na-mod-btn aktif" id="katsayiModFiyat" onclick="katsayiModSec('fiyat')">Fiyatla gir</button>
             <button class="na-mod-btn" id="katsayiModKatsayi" onclick="katsayiModSec('katsayi')">Katsayıyla gir</button>
@@ -1796,9 +1802,9 @@
     <div id="cikisModal" class="modal" style="max-width: 320px; width: 86%; text-align: center;">
         <div style="font-size: 30px; margin-bottom: 6px;">👋</div>
         <h3 style="margin: 0 0 6px; font-size: 17px;">Kasam'dan çıkılsın mı?</h3>
-        <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">Uygulama kapanacak.</div>
+        <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;" id="cikisAciklama">Uygulama kapanacak.</div>
         <div style="display:flex; gap:10px;">
-            <button class="btn" onclick="document.getElementById('cikisModal').style.display='none'" style="flex:1;">Vazgeç</button>
+            <button class="btn" onclick="enUstPencereyiKapat()" style="flex:1;">Vazgeç</button>
             <button class="btn btn-active" id="cikisEvetBtn" onclick="uygulamadanCik()" style="flex:1; font-weight: bold;">Çık</button>
         </div>
     </div>
@@ -2291,7 +2297,9 @@
         const VARSAYILAN_KATSAYILAR = { gram24a: 0.98706, gram24s: 0.99997, gram24_1g_a: 0.99029, gram24_1g_s: 1.03868, gram22a: 0.89836, gram22s: 0.98868,
             ceyreka: 1.61124, ceyreks: 1.69188, yarima: 3.22248, yarims: 3.38376, ataa: 6.5643, atas: 6.80623 };
         let katsayiDurumu = { mod: 'fiyat', baz: 0, bazMetni: '', k: { ...VARSAYILAN_KATSAYILAR } };
-        const katsayiFiyati = (anahtar) => Math.round(katsayiDurumu.baz * katsayiDurumu.k[anahtar] / 10) * 10;
+        // Worker'daki YUVARLAMA ile aynı: çeyrek 5, diğerleri 10 liraya
+        const KATSAYI_YUVARLAMA = { ceyreka: 5, ceyreks: 5 };
+        const katsayiFiyati = (anahtar) => { const adim = KATSAYI_YUVARLAMA[anahtar] || 10; return Math.round(katsayiDurumu.baz * katsayiDurumu.k[anahtar] / adim) * adim; };
         const katsayiGecerliMi = (anahtar) => { const v = katsayiDurumu.k[anahtar], d = VARSAYILAN_KATSAYILAR[anahtar]; return v > d * 0.5 && v < d * 1.5; };
         const katsayiMetni = (v) => v.toLocaleString('tr-TR', { minimumFractionDigits: 5, maximumFractionDigits: 5 });
 
@@ -7417,14 +7425,7 @@
         // sekmeye dön, en sonda çıkış onayı iste.
         // =========================================================
         function acikModalVarMi() {
-            const modalIdleri = ['cikisModal', 'katsayiModal', 'addModal', 'alarmModal', 'detayModal', 'hedefModal', 'priceConfigModal', 'paylasGorselModal', 'guncellemeModal'];
-            for (const id of modalIdleri) {
-                const el = document.getElementById(id);
-                if (el && getComputedStyle(el).display === 'block') {
-                    el.style.display = 'none';
-                    return true;
-                }
-            }
+            if (enUstPencereyiKapat()) return true;
             const pasta = document.getElementById('pastaPopup');
             if (pasta && getComputedStyle(pasta).display === 'block') {
                 pasta.style.display = 'none';
@@ -7440,15 +7441,77 @@
             return false;
         }
 
+        // ===== PENCERELER =====
+        // Açık pencereler açılış sırasıyla tutulur: geri tuşu ve arkaya dokunmak en son açılanı kapatır.
+        // Pencere (ya da yan menü, pasta ayrıntısı) açıkken arka sayfa kaymaz.
+        const pencereYigini = [];
+        function pencereDurumunuGuncelle() {
+            const acik = [...document.querySelectorAll('.modal')].filter(m => getComputedStyle(m).display !== 'none');
+            for (let i = pencereYigini.length - 1; i >= 0; i--) if (!acik.includes(pencereYigini[i])) pencereYigini.splice(i, 1);
+            acik.forEach(m => { if (!pencereYigini.includes(m)) pencereYigini.push(m); });
+            const menu = document.getElementById('sideMenu');
+            const pasta = document.getElementById('pastaPopup');
+            const kilit = pencereYigini.length > 0 || (menu && menu.classList.contains('acik')) || (pasta && pasta.style.display === 'block');
+            document.documentElement.classList.toggle('pencere-acik', !!kilit);
+            document.getElementById('modalArka').style.display = pencereYigini.length ? 'block' : 'none';
+        }
+        function enUstPencereyiKapat() {
+            pencereDurumunuGuncelle();
+            const m = pencereYigini.pop();
+            if (!m) return false;
+            m.style.display = 'none';
+            pencereDurumunuGuncelle();
+            // Çıkış onayından vazgeçildi: geri tuşu bekçisi yeniden kurulur
+            if (m.id === 'cikisModal') geriBekcisiKur();
+            return true;
+        }
+        (function () {
+            const gozlemci = new MutationObserver(pencereDurumunuGuncelle);
+            document.querySelectorAll('.modal, #sideMenu, #pastaPopup').forEach(el => gozlemci.observe(el, { attributes: true, attributeFilter: ['style', 'class'] }));
+        })();
+
+        function yerelUygulama() {
+            const App = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+            return App && App.exitApp ? App : null;
+        }
         function cikisOnayiGoster() {
+            // Web uygulamasında bu pencere açıkken geri tuşuna yeniden basmak uygulamayı kapatır
+            document.getElementById('cikisAciklama').innerText = yerelUygulama() ? 'Uygulama kapanacak.' : 'Uygulama kapanacak. Geri tuşuna yeniden basarak da çıkabilirsin.';
             document.getElementById('cikisModal').style.display = 'block';
         }
         function uygulamadanCik() {
             document.getElementById('cikisModal').style.display = 'none';
-            if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
-                window.Capacitor.Plugins.App.exitApp();
-            }
+            const App = yerelUygulama();
+            if (App) { App.exitApp(); return; }
+            // Web uygulaması: pencereyi kapatmayı dene, olmazsa geçmişte geri git
+            geriCikiliyor = true;
+            try { window.close(); } catch (e) {}
+            setTimeout(() => history.back(), 150);
         }
+
+        // ===== GERİ TUŞU: TARAYICI GEÇMİŞİ =====
+        // Web uygulamasında (ana ekrana eklenen Kasam) geri tuşunu tarayıcı geçmişi yönetir. Geçmişe bir
+        // "bekçi" kaydı konur; geri basılınca bekçi düşer, popstate ile geriTusuYonet() çalışır ve bekçi
+        // yeniden konur. Android uygulamasında geri tuşunu App eklentisi doğrudan bize verir; bu yol
+        // orada yalnızca yedektir. Tarayıcı, kullanıcı dokunmadan eklenen kayıtları atlayabildiği için
+        // bekçi ilk dokunuştan sonra kurulur.
+        let geriBekcisiVar = false, geriCikiliyor = false;
+        function geriBekcisiKur() {
+            if (geriCikiliyor || geriBekcisiVar) return;
+            try { history.pushState({ kasamBekci: true }, ''); geriBekcisiVar = true; } catch (e) {}
+        }
+        window.addEventListener('popstate', () => {
+            geriBekcisiVar = false;
+            if (geriCikiliyor) { history.back(); return; }
+            geriTusuYonet();
+            // Web'de çıkış onayı açıkken bekçi kurulmaz: bir sonraki geri uygulamayı kapatır
+            const cikisAcik = document.getElementById('cikisModal').style.display === 'block';
+            if (!cikisAcik || yerelUygulama()) geriBekcisiKur();
+        });
+        ['pointerdown', 'keydown'].forEach(olay => document.addEventListener(olay, function ilk() {
+            geriBekcisiKur();
+            document.removeEventListener(olay, ilk, true);
+        }, true));
 
         function geriTusuYonet() {
             if (acikModalVarMi()) return;
@@ -7492,7 +7555,7 @@
             }
 
             document.addEventListener('touchstart', (e) => {
-                if (yenileniyor) { cekiliyor = false; return; }
+                if (yenileniyor || document.documentElement.classList.contains('pencere-acik')) { cekiliyor = false; return; }
                 if (window.scrollY <= 0 && e.touches.length === 1) {
                     baslangicY = e.touches[0].clientY;
                     cekiliyor = true;

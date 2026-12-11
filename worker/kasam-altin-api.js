@@ -11,7 +11,7 @@
 //
 // Artık fiyatlar Harem'in herkese açık doviz.com sayfasındaki gram altın SATIŞ fiyatından
 // hesaplanır:
-//     ürün fiyatı = Harem gram satış × Elazığ katsayısı, 10 liraya yuvarlanır
+//     ürün fiyatı = Harem gram satış × Elazığ katsayısı, 10 liraya (çeyrek 5 liraya) yuvarlanır
 // Katsayıları kendimiz çıkardık: ekeo'nun 10 Aralık 2026 18:04'teki fiyatlarının, aynı anda
 // (20 saniye arayla) alınan Harem gram satış fiyatına oranı. 11 Aralık'taki ekeo fiyatlarıyla
 // denendi; ortalama sapma yaklaşık %0,2. Bu yüzden fiyatlar TAHMİNİDİR ve uygulamada öyle
@@ -43,6 +43,9 @@ const VARSAYILAN_KATSAYILAR = {
     yarima: 3.22248, yarims: 3.38376,           // Yarım
     ataa: 6.5643, atas: 6.80623                 // Tam
 };
+
+// Yuvarlama adımı (lira); burada olmayanlar 10 liraya yuvarlanır
+const YUVARLAMA = { ceyreka: 5, ceyreks: 5 };
 
 // doviz.com'a yük olmamak için sonuç 1 dakika bellekte tutulur. Sayfaya ulaşılamazsa,
 // 30 dakikadan yeni son sonuç verilir.
@@ -133,7 +136,8 @@ async function fiyatlariHesapla() {
         katsayiZamani: k.zaman
     };
     for (const [anahtar, katsayi] of Object.entries(k.katsayilar)) {
-        sonuc[anahtar] = Math.round(gram.satis * katsayi / 10) * 10;
+        const adim = YUVARLAMA[anahtar] || 10;
+        sonuc[anahtar] = Math.round(gram.satis * katsayi / adim) * adim;
     }
     return sonuc;
 }
