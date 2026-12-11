@@ -405,6 +405,17 @@
         .price-row.kaynak-satir .price-col-item { align-items: flex-end; }
         #cikisModal { box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.6), 0 10px 25px rgba(0,0,0,0.3); }
 
+        /* Fiyat katsayıları (yönetici) */
+        .katsayi-baz { font-size: 13px; color: var(--accent-color); margin-bottom: 6px; }
+        .katsayi-not { font-size: 12px; color: var(--text-muted); line-height: 1.45; margin-bottom: 8px; }
+        .katsayi-mod { margin: 4px 0 8px; }
+        .katsayi-satir { display: grid; grid-template-columns: minmax(0, 1fr) 7.2em 7.2em; gap: 8px; align-items: start; padding: 6px 0; border-top: 1px solid var(--border); }
+        .katsayi-satir.baslik { border-top: none; font-size: 11px; color: var(--text-muted); padding-bottom: 0; }
+        .katsayi-ad { font-size: 13px; font-weight: bold; padding-top: 9px; }
+        .modal .katsayi-satir input { margin: 0; padding: 7px 8px; font-size: 14px; text-align: right; }
+        .katsayi-alt { font-size: 10.5px; color: var(--text-muted); text-align: right; margin-top: 2px; }
+        .katsayi-satir.hatali .katsayi-alt { color: var(--red); }
+
         /* Uygulama içi güncelleme (Android) */
         .gnc-bilgi { font-size: 12px; color: var(--text-muted); margin: 4px 0 12px; }
         .gnc-notlar { background: var(--panel-bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; max-height: 30vh; overflow-y: auto; }
@@ -1085,6 +1096,7 @@
         <div id="bulutDurumu" class="side-menu-durum"></div>
         <div class="side-menu-divider"></div>
         <div class="side-menu-hesap" id="menuHesapEposta"></div>
+        <button class="side-menu-item" id="menuKatsayi" onclick="menuKapat(); katsayiAc();" style="display:none;">⚖️ Fiyat katsayıları <span style="color:var(--text-muted); font-size:12px;">(yönetici)</span></button>
         <button class="side-menu-item" id="menuGuncelleme" onclick="menuKapat(); guncellemeDenetle(true);" style="display:none;">🔄 Güncellemeleri denetle <span id="menuSurum" style="color:var(--text-muted); font-size:12px;"></span></button>
         <button class="side-menu-item" onclick="cikisYap()">🚪 Çıkış yap</button>
     </div>
@@ -1764,6 +1776,23 @@
         </div>
     </div>
 
+    <div id="katsayiModal" class="modal" style="max-width: 460px; width: 94%; max-height: 86vh; overflow-y: auto;">
+        <h3 style="margin: 0 0 4px; font-size: 17px;">⚖️ Elazığ fiyat katsayıları</h3>
+        <div id="katsayiBaz" class="katsayi-baz"></div>
+        <div class="katsayi-not">Fiyat = Harem gram satış × katsayı (10 liraya yuvarlanır). Elazığ Altın uygulamasındaki güncel fiyatları yaz; katsayılar şu anki Harem fiyatına göre hesaplanır.</div>
+        <div class="na-mod-satir katsayi-mod">
+            <button class="na-mod-btn aktif" id="katsayiModFiyat" onclick="katsayiModSec('fiyat')">Fiyatla gir</button>
+            <button class="na-mod-btn" id="katsayiModKatsayi" onclick="katsayiModSec('katsayi')">Katsayıyla gir</button>
+        </div>
+        <div id="katsayiTablo"></div>
+        <div id="katsayiDurum" class="katsayi-not" style="min-height: 16px;"></div>
+        <div style="display:flex; gap:8px; margin-top:10px;">
+            <button class="btn" onclick="katsayiVarsayilan()" style="flex:1;">Varsayılan</button>
+            <button class="btn" onclick="document.getElementById('katsayiModal').style.display='none'" style="flex:1;">Kapat</button>
+            <button class="btn btn-active" id="katsayiKaydetBtn" onclick="katsayiKaydet()" style="flex:1; font-weight: bold;">Kaydet</button>
+        </div>
+    </div>
+
     <div id="cikisModal" class="modal" style="max-width: 320px; width: 86%; text-align: center;">
         <div style="font-size: 30px; margin-bottom: 6px;">👋</div>
         <h3 style="margin: 0 0 6px; font-size: 17px;">Kasam'dan çıkılsın mı?</h3>
@@ -2253,6 +2282,134 @@
             }).join('');
         }
 
+        // ===== FİYAT KATSAYILARI (yalnızca yönetici) =====
+        // Altın fiyatları = Harem gram satış × katsayı (worker/kasam-altin-api.js). Katsayılar Firebase'de
+        // ayarlar/katsayilar belgesinde durur; Worker her hesapta oradan okur.
+        const KATSAYI_URUNLERI = [['gram24', '24 Ayar Has', 'gram24a', 'gram24s'], ['gram24_1g', '24 Ayar 1 Gram', 'gram24_1g_a', 'gram24_1g_s'],
+            ['gram22', '22 Ayar', 'gram22a', 'gram22s'], ['ceyrek', 'Çeyrek', 'ceyreka', 'ceyreks'], ['yarim', 'Yarım', 'yarima', 'yarims'], ['ata', 'Tam', 'ataa', 'atas']];
+        // Worker'daki VARSAYILAN_KATSAYILAR ile aynı (10.12.2026 18:04 ekeo fiyatları / Harem gram satış)
+        const VARSAYILAN_KATSAYILAR = { gram24a: 0.98706, gram24s: 0.99997, gram24_1g_a: 0.99029, gram24_1g_s: 1.03868, gram22a: 0.89836, gram22s: 0.98868,
+            ceyreka: 1.61124, ceyreks: 1.69188, yarima: 3.22248, yarims: 3.38376, ataa: 6.5643, atas: 6.80623 };
+        let katsayiDurumu = { mod: 'fiyat', baz: 0, bazMetni: '', k: { ...VARSAYILAN_KATSAYILAR } };
+        const katsayiFiyati = (anahtar) => Math.round(katsayiDurumu.baz * katsayiDurumu.k[anahtar] / 10) * 10;
+        const katsayiGecerliMi = (anahtar) => { const v = katsayiDurumu.k[anahtar], d = VARSAYILAN_KATSAYILAR[anahtar]; return v > d * 0.5 && v < d * 1.5; };
+        const katsayiMetni = (v) => v.toLocaleString('tr-TR', { minimumFractionDigits: 5, maximumFractionDigits: 5 });
+
+        async function katsayiAc() {
+            if (!window.yoneticiMi) return;
+            const durumEl = document.getElementById('katsayiDurum');
+            document.getElementById('katsayiModal').style.display = 'block';
+            durumEl.innerText = 'Yükleniyor…';
+            document.getElementById('katsayiTablo').innerHTML = '';
+            // Baz: altın Worker'ının kullandığı Harem gram satışı; yoksa Diğer kaynaklar'daki Harem
+            const w = window.sonAltinVerisi;
+            let baz = w && w.bazFiyat > 0 ? w.bazFiyat : 0, zaman = w && w.guncellemeZamani;
+            if (!baz) {
+                await kaynaklariYukle();
+                const harem = (kaynakVerisi && kaynakVerisi.kaynaklar || []).find(k => k.id === 'harem');
+                const gram = harem && harem.urunler.find(u => u.ad === 'Gram Altın');
+                if (gram) { baz = gram.satis; zaman = kaynakVerisi.zaman; }
+            }
+            let k = { ...VARSAYILAN_KATSAYILAR }, bilgi = 'Şu an varsayılan katsayılar kullanılıyor.';
+            try {
+                const belge = await db.collection('ayarlar').doc('katsayilar').get();
+                if (belge.exists && belge.data().katsayilar) {
+                    Object.assign(k, belge.data().katsayilar);
+                    const z = belge.data().zaman ? new Date(belge.data().zaman) : null;
+                    bilgi = 'Son değişiklik: ' + (z ? z.toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+                }
+            } catch (e) {
+                console.warn('Katsayılar okunamadı:', e);
+                bilgi = 'Kayıtlı katsayılar okunamadı; varsayılanlar gösteriliyor.';
+            }
+            katsayiDurumu = { mod: katsayiDurumu.mod, baz, bazMetni: zaman ? saatMetni(new Date(zaman)) : '', k };
+            document.getElementById('katsayiBaz').innerText = baz > 0
+                ? `Harem gram satış: ₺${baz.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${katsayiDurumu.bazMetni ? ' (' + katsayiDurumu.bazMetni + ')' : ''}`
+                : 'Harem fiyatı alınamadı; yalnızca katsayıyla girilebilir.';
+            if (!(baz > 0)) katsayiDurumu.mod = 'katsayi';
+            durumEl.innerText = bilgi;
+            katsayiCiz();
+        }
+        function katsayiModSec(mod) {
+            if (mod === 'fiyat' && !(katsayiDurumu.baz > 0)) return;
+            katsayiDurumu.mod = mod;
+            katsayiCiz();
+        }
+        function katsayiCiz() {
+            const fiyatModu = katsayiDurumu.mod === 'fiyat';
+            document.getElementById('katsayiModFiyat').classList.toggle('aktif', fiyatModu);
+            document.getElementById('katsayiModKatsayi').classList.toggle('aktif', !fiyatModu);
+            const kutu = (anahtar) => {
+                const deger = fiyatModu ? katsayiFiyati(anahtar) : katsayiDurumu.k[anahtar];
+                return `<div><input type="number" inputmode="decimal" step="${fiyatModu ? 5 : 0.00001}" id="kts_${anahtar}" value="${fiyatModu ? deger : Number(deger.toFixed(5))}" oninput="katsayiGirildi('${anahtar}', this.value)" aria-label="${anahtar}"><div class="katsayi-alt" id="ktsAlt_${anahtar}"></div></div>`;
+            };
+            document.getElementById('katsayiTablo').innerHTML =
+                `<div class="katsayi-satir baslik"><div></div><div style="text-align:right;">Alış</div><div style="text-align:right;">Satış</div></div>` +
+                KATSAYI_URUNLERI.map(([tur, ad, a, s]) => `<div class="katsayi-satir" id="ktsSatir_${tur}"><div class="katsayi-ad">${ad}</div>${kutu(a)}${kutu(s)}</div>`).join('');
+            KATSAYI_URUNLERI.forEach(([, , a, s]) => { katsayiAltYaz(a); katsayiAltYaz(s); });
+            katsayiDenetle();
+        }
+        function katsayiAltYaz(anahtar) {
+            const el = document.getElementById('ktsAlt_' + anahtar);
+            if (!el) return;
+            if (!katsayiGecerliMi(anahtar)) { el.innerText = 'geçersiz'; return; }
+            el.innerText = katsayiDurumu.mod === 'fiyat' ? '× ' + katsayiMetni(katsayiDurumu.k[anahtar]) : (katsayiDurumu.baz > 0 ? fiyatMetni(katsayiFiyati(anahtar)) : '');
+        }
+        function katsayiGirildi(anahtar, metin) {
+            const n = parseFloat(String(metin).replace(',', '.'));
+            katsayiDurumu.k[anahtar] = katsayiDurumu.mod === 'fiyat' ? (n > 0 && katsayiDurumu.baz > 0 ? n / katsayiDurumu.baz : 0) : (n > 0 ? n : 0);
+            katsayiAltYaz(anahtar);
+            katsayiDenetle();
+        }
+        // Yanlış yazılmış bir sayı fiyatları bozmasın: her katsayı varsayılanın yarısı ile 1,5 katı arasında olmalı
+        function katsayiDenetle() {
+            let hepsiGecerli = true;
+            const uyarilar = [];
+            KATSAYI_URUNLERI.forEach(([tur, ad, a, s]) => {
+                const gecerli = katsayiGecerliMi(a) && katsayiGecerliMi(s);
+                document.getElementById('ktsSatir_' + tur).classList.toggle('hatali', !gecerli);
+                if (!gecerli) hepsiGecerli = false;
+                else if (katsayiDurumu.k[a] > katsayiDurumu.k[s]) uyarilar.push(ad);
+            });
+            const btn = document.getElementById('katsayiKaydetBtn');
+            btn.disabled = !hepsiGecerli;
+            btn.style.opacity = hepsiGecerli ? '' : '0.5';
+            const durumEl = document.getElementById('katsayiDurum');
+            if (!hepsiGecerli) durumEl.innerText = 'Kırmızı satırlardaki değer çok farklı; yazım hatası olabilir.';
+            else if (uyarilar.length) durumEl.innerText = 'Dikkat: ' + uyarilar.join(', ') + ' için alış satıştan yüksek.';
+            else if (/geçersiz|çok farklı|Dikkat/.test(durumEl.innerText)) durumEl.innerText = '';
+        }
+        function katsayiVarsayilan() {
+            katsayiDurumu.k = { ...VARSAYILAN_KATSAYILAR };
+            katsayiCiz();
+            document.getElementById('katsayiDurum').innerText = 'Varsayılan katsayılar yüklendi; kalıcı olması için Kaydet\'e bas.';
+        }
+        async function katsayiKaydet() {
+            const durumEl = document.getElementById('katsayiDurum');
+            const btn = document.getElementById('katsayiKaydetBtn');
+            const k = {};
+            Object.keys(VARSAYILAN_KATSAYILAR).forEach(a => { k[a] = Number(katsayiDurumu.k[a].toFixed(6)); });
+            btn.disabled = true;
+            durumEl.innerText = 'Kaydediliyor…';
+            try {
+                await db.collection('ayarlar').doc('katsayilar').set({
+                    katsayilar: k,
+                    bazFiyat: katsayiDurumu.baz || null,
+                    zaman: new Date().toISOString(),
+                    guncelleyen: (firebase.auth().currentUser && firebase.auth().currentUser.email) || ''
+                });
+                durumEl.innerText = 'Kaydedildi. Fiyatlar en geç 1 dakika içinde yeni katsayılarla gelir.';
+                setTimeout(() => canliFiyatlariYukle(), 65000);
+            } catch (e) {
+                console.error('Katsayılar kaydedilemedi:', e);
+                durumEl.innerText = e && e.code === 'permission-denied'
+                    ? 'Kaydedilemedi: Firebase kuralları güncel değil. Depodaki firestore.rules dosyasını Firebase\'de yayınla.'
+                    : 'Kaydedilemedi: ' + (e && e.message || e);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
         // ===== UYGULAMA İÇİ GÜNCELLEME (Android) =====
         // Android derlemesi (build-apk.yml) bu sayıyı derleme numarasıyla değiştirir; web'de 0 kalır.
         const KASAM_APK_SURUMU = 0;
@@ -2456,6 +2613,7 @@
                     yonetim = await ref.get();
                 }
                 window.yoneticiMi = yonetim.exists && yonetim.data().sahipUid === kullanici.uid;
+                document.getElementById('menuKatsayi').style.display = window.yoneticiMi ? '' : 'none';
                 if (window.yoneticiMi) {
                     const kayit = await db.collection('kullanicilar').doc(kullanici.uid).get();
                     sonuc.eskiVerilerBenim = kayit.exists && !!kayit.data().tasimaIstendi;
@@ -3030,6 +3188,7 @@
                 canliFiyatlar = { ...altiniIsle(data), ...gumusKoru() };
                 veriZamani = data.guncellemeZamani;
                 tahminiFiyat = /tahmini/.test(data.altinKaynak || '');
+                window.sonAltinVerisi = data;
                 basarili = true;
                 kaynak = 'worker';
             } catch (error) {
@@ -7258,7 +7417,7 @@
         // sekmeye dön, en sonda çıkış onayı iste.
         // =========================================================
         function acikModalVarMi() {
-            const modalIdleri = ['cikisModal', 'addModal', 'alarmModal', 'detayModal', 'hedefModal', 'priceConfigModal', 'paylasGorselModal', 'guncellemeModal'];
+            const modalIdleri = ['cikisModal', 'katsayiModal', 'addModal', 'alarmModal', 'detayModal', 'hedefModal', 'priceConfigModal', 'paylasGorselModal', 'guncellemeModal'];
             for (const id of modalIdleri) {
                 const el = document.getElementById(id);
                 if (el && getComputedStyle(el).display === 'block') {

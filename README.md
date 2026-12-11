@@ -19,6 +19,14 @@ ve ortak fiyat geçmişinden kayıt silebilir.
 4. Firebase konsolu → Firestore Database → Rules → `firestore.rules` dosyasının tamamını yapıştır → Publish.
    (Bundan sonra girişsiz eski uygulama sürümleri veriye erişemez.)
 
+## Elazığ fiyat katsayıları
+
+Altın fiyatları = Harem gram satış × katsayı (10 liraya yuvarlanır). Katsayılar Firestore'daki
+`ayarlar/katsayilar` belgesindedir; yönetici uygulamada **Menü → Fiyat katsayıları** sayfasından
+Elazığ fiyatlarını yazarak ya da katsayıyı doğrudan girerek değiştirir. `kasam-altin-api` her hesapta
+belgeyi okur; belge yoksa koddaki varsayılan katsayıları kullanır. Bu sayfanın çalışması için
+`firestore.rules` dosyasının güncel hâli Firebase'de yayınlanmış olmalı.
+
 ## Veri kaynakları
 
 | Veri | Kaynak |

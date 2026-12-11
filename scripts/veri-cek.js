@@ -142,7 +142,15 @@ async function kaynaklarGetir() {
 }
 
 async function calistir() {
+    const cikisDizini = path.join(__dirname, '..', 'veri');
+    const dosya = path.join(cikisDizini, 'kasam-veri.json');
+    // Bir kısım (altın, döviz...) alınamazsa dosyada o kısmın önceki değeri kalır; yedek dosya
+    // hiçbir zaman altınsız ya da kursuz kalmaz (altinZamani gibi alanlar eski saati göstermeye devam eder).
     const sonuc = {};
+    try {
+        const onceki = JSON.parse(fs.readFileSync(dosya, 'utf8'));
+        for (const [k, v] of Object.entries(onceki)) if (!/Hata$/.test(k)) sonuc[k] = v;
+    } catch (e) { /* ilk çalışma */ }
 
     const [altinSonuc, dovizSonuc, piyasaSonuc, gumusSonuc, kaynakSonuc] = await Promise.allSettled([
         altinGetir(), dovizGetir(), piyasaGetir(), gumusGetir(), kaynaklarGetir()
@@ -185,9 +193,8 @@ async function calistir() {
 
     sonuc.guncellemeZamani = new Date().toISOString();
 
-    const cikisDizini = path.join(__dirname, '..', 'veri');
     fs.mkdirSync(cikisDizini, { recursive: true });
-    fs.writeFileSync(path.join(cikisDizini, 'kasam-veri.json'), JSON.stringify(sonuc, null, 2));
+    fs.writeFileSync(dosya, JSON.stringify(sonuc, null, 2));
 
     console.log('Yazıldı: veri/kasam-veri.json');
     console.log(JSON.stringify(sonuc, null, 2));

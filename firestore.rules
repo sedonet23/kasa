@@ -8,6 +8,8 @@ rules_version = '2';
 // • Fiyat geçmişi (fiyatGunluk) herkes için ortaktır: giriş yapan herkes okur ve yeni kayıt ekler;
 //   var olan kayıtları silmek/değiştirmek yalnızca yöneticiye ve fiyat kaydediciye açıktır.
 // • Yönetici: uygulamaya ilk giriş yapan kişi (ayarlar/yonetim dokümanı bir kez yazılır).
+// • Elazığ fiyat katsayıları (ayarlar/katsayilar): altın Worker'ı giriş yapmadan okur;
+//   yalnızca yönetici değiştirir (Menü → Fiyat katsayıları).
 // • Giriş sisteminden önceki ortak veriler (kökteki portfoy, hedefler...) yalnızca okunabilir:
 //   yönetici belirlenene kadar giriş yapan herkes, sonra yalnızca yönetici (verileri taşımak için).
 
@@ -61,6 +63,14 @@ service cloud.firestore {
     match /ayarlar/kaydedici {
       allow read: if girisli();
       allow write: if kaydedici() || yonetici();
+    }
+
+    // Elazığ fiyat katsayıları: gizli bilgi değildir, altın Worker'ı giriş yapmadan okur
+    match /ayarlar/katsayilar {
+      allow read: if true;
+      allow write: if yonetici()
+        && request.resource.data.katsayilar is map
+        && request.resource.data.katsayilar.keys().hasOnly(['gram24a', 'gram24s', 'gram24_1g_a', 'gram24_1g_s', 'gram22a', 'gram22s', 'ceyreka', 'ceyreks', 'yarima', 'yarims', 'ataa', 'atas']);
     }
 
     // Yönetici kaydı: yalnızca bir kez, kişi kendini yazabilir

@@ -15,19 +15,27 @@
 // Katsayıları kendimiz çıkardık: ekeo'nun 10 Aralık 2026 18:04'teki fiyatlarının, aynı anda
 // (20 saniye arayla) alınan Harem gram satış fiyatına oranı. 11 Aralık'taki ekeo fiyatlarıyla
 // denendi; ortalama sapma yaklaşık %0,2. Bu yüzden fiyatlar TAHMİNİDİR ve uygulamada öyle
-// yazar. Elazığ fiyatlarıyla Harem arasındaki fark zamanla değişirse KATSAYILAR güncellenmeli.
+// yazar.
+//
+// Katsayılar Firebase'deki ayarlar/katsayilar belgesinden okunur; yönetici uygulamadaki
+// Menü → Fiyat katsayıları sayfasından değiştirir (kodu yeniden yapıştırmak gerekmez).
+// Belge yoksa ya da okunamazsa aşağıdaki VARSAYILAN_KATSAYILAR kullanılır.
 //
 // Kurulum: Cloudflare → Workers & Pages → kasam-altin-api → Edit code → eski kodun tamamını
 // silip bu dosyanın tamamını yapıştır → Deploy.
 //
 // Cevap (eski biçimle aynı alanlar):
-//   { altinKaynak, altinKaynakAdi, bazFiyat, guncellemeZamani, gram24a, gram24s, ... }
+//   { altinKaynak, altinKaynakAdi, bazFiyat, guncellemeZamani, gram24a, gram24s, ...,
+//     katsayilar, katsayiKaynagi ('yonetici' | 'varsayilan'), katsayiZamani }
 // =====================================================================
 
 const HAREM_SAYFASI = 'https://altin.doviz.com/harem';
+// Herkesin okuyabildiği katsayı belgesi (Firebase web anahtarı uygulamada da açık; gizli değildir)
+const KATSAYI_BELGESI = 'https://firestore.googleapis.com/v1/projects/kasa-9ed57/databases/(default)/documents/ayarlar/katsayilar?key=AIzaSyCOKlF_wG8VMqTYrh8uxJz9npbZy6qgt2c';
 
-// Harem gram altın satış fiyatıyla çarpılır (10 Aralık 2026 18:04, Harem gram satış 6.200,20)
-const KATSAYILAR = {
+// Harem gram altın satış fiyatıyla çarpılır (10 Aralık 2026 18:04, Harem gram satış 6.200,20).
+// Uygulamadaki yönetici sayfasında da aynı değerler "varsayılan" olarak durur.
+const VARSAYILAN_KATSAYILAR = {
     gram24a: 0.98706, gram24s: 0.99997,         // 24 Ayar Has
     gram24_1g_a: 0.99029, gram24_1g_s: 1.03868, // 24 Ayar 1 Gram
     gram22a: 0.89836, gram22s: 0.98868,         // 22 Ayar
@@ -41,6 +49,7 @@ const KATSAYILAR = {
 const ONBELLEK_MS = 60 * 1000;
 const ESKI_SONUC_MS = 30 * 60 * 1000;
 let onbellek = null; // { alindi: ms, govde: metin }
+let sonKatsayilar = null; // belge okunamazsa son okunan kullanılır
 
 const CORS = {
     'Access-Control-Allow-Origin': '*',
@@ -84,8 +93,33 @@ function fiyatZamani(saat, simdi) {
     return t.toISOString();
 }
 
+// Yöneticinin kaydettiği katsayılar. Her değer varsayılanın yarısı ile 1,5 katı arasında olmalı
+// (yanlış yazılmış bir sayı fiyatları bozmasın); olmayan ya da aralık dışı olan varsayılanda kalır.
+async function katsayilariGetir() {
+    try {
+        const r = await fetch(KATSAYI_BELGESI, { signal: AbortSignal.timeout(8000) });
+        if (r.status === 404) return (sonKatsayilar = { katsayilar: { ...VARSAYILAN_KATSAYILAR }, kaynak: 'varsayilan', zaman: null });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const d = await r.json();
+        const alanlar = (d.fields && d.fields.katsayilar && d.fields.katsayilar.mapValue && d.fields.katsayilar.mapValue.fields) || {};
+        const katsayilar = { ...VARSAYILAN_KATSAYILAR };
+        let gecerli = 0;
+        for (const [ad, v] of Object.entries(alanlar)) {
+            const n = Number(v.doubleValue !== undefined ? v.doubleValue : v.integerValue);
+            const vars = VARSAYILAN_KATSAYILAR[ad];
+            if (vars && n > vars * 0.5 && n < vars * 1.5) { katsayilar[ad] = n; gecerli++; }
+        }
+        return (sonKatsayilar = { katsayilar, kaynak: gecerli ? 'yonetici' : 'varsayilan', zaman: (d.fields.zaman && d.fields.zaman.stringValue) || null });
+    } catch (e) {
+        return sonKatsayilar || { katsayilar: { ...VARSAYILAN_KATSAYILAR }, kaynak: 'varsayilan', zaman: null };
+    }
+}
+
 async function fiyatlariHesapla() {
-    const r = await fetch(HAREM_SAYFASI, { headers: { 'User-Agent': 'Mozilla/5.0', 'Accept': 'text/html' }, signal: AbortSignal.timeout(12000) });
+    const [r, k] = await Promise.all([
+        fetch(HAREM_SAYFASI, { headers: { 'User-Agent': 'Mozilla/5.0', 'Accept': 'text/html' }, signal: AbortSignal.timeout(12000) }),
+        katsayilariGetir()
+    ]);
     if (!r.ok) throw new Error('doviz.com HTTP ' + r.status);
     const gram = gramAltinSatiri(await r.text());
     if (!gram || !(gram.satis > 1000 && gram.satis < 100000)) throw new Error('Harem gram altın fiyatı sayfada bulunamadı');
@@ -93,9 +127,12 @@ async function fiyatlariHesapla() {
         altinKaynak: 'harem-elazig-tahmini',
         altinKaynakAdi: 'Elazığ tahmini (Harem)',
         bazFiyat: gram.satis,
-        guncellemeZamani: fiyatZamani(gram.saat, new Date())
+        guncellemeZamani: fiyatZamani(gram.saat, new Date()),
+        katsayilar: k.katsayilar,
+        katsayiKaynagi: k.kaynak,
+        katsayiZamani: k.zaman
     };
-    for (const [anahtar, katsayi] of Object.entries(KATSAYILAR)) {
+    for (const [anahtar, katsayi] of Object.entries(k.katsayilar)) {
         sonuc[anahtar] = Math.round(gram.satis * katsayi / 10) * 10;
     }
     return sonuc;
