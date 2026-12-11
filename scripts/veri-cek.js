@@ -141,7 +141,26 @@ async function kaynaklarGetir() {
     return veri;
 }
 
+// GEÇİCİ İNCELEME: elazig.sarrafiye.net fiyatları hangi adresten yüklüyor (bir kez çalışıp silinecek)
+async function sarrafiyeIncele() {
+    const r = await fetch('https://elazig.sarrafiye.net/', { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const html = await r.text();
+    console.log('INCELE durum', r.status, 'uzunluk', html.length);
+    for (const m of html.matchAll(/<script[^>]*src=["']([^"']+)["']/gi)) console.log('INCELE src', m[1]);
+    const desen = /(fetch\s*\(|XMLHttpRequest|\$\.(ajax|get|getJSON)|axios|firebase|script\.google|googleapis|\.json|\/api\/|wss?:\/\/|https?:\/\/[a-z0-9.-]+\/[^"'\s)]*)/gi;
+    const goruldu = new Set();
+    for (const m of html.matchAll(desen)) {
+        const parca = html.slice(Math.max(0, m.index - 60), m.index + 140).replace(/\s+/g, ' ');
+        const anahtar = parca.slice(40, 120);
+        if (goruldu.has(anahtar) || /blogger\.googleusercontent|blogblog|gstatic|schema\.org|w3\.org|sarrafiye\.net\/20|fonts\./.test(parca)) continue;
+        goruldu.add(anahtar);
+        if (goruldu.size > 60) break;
+        console.log('INCELE ~', parca);
+    }
+}
+
 async function calistir() {
+    try { await sarrafiyeIncele(); } catch (e) { console.log('INCELE hata', e.message); }
     const sonuc = {};
 
     const [altinSonuc, dovizSonuc, piyasaSonuc, gumusSonuc, kaynakSonuc] = await Promise.allSettled([
