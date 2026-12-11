@@ -2,8 +2,9 @@
 //
 // Ne yapar: Her çalıştığında altın fiyatlarını (kasam-altin-api, kaynağı ekeo) ve gram gümüş
 // fiyatını (altin.doviz.com, önce Harem kuyumcu fiyatı) alır.
-//   • Fiyat en son kayıttan farklıysa Firestore'da fiyatGunluk/<gün> dokümanına ekler;
-//     aynıysa kayıt yapmaz (yalnızca değişiklikler kaydedilir).
+//   • Altın fiyatları en son kayıttan farklıysa Firestore'da fiyatGunluk/<gün> dokümanına ekler;
+//     aynıysa kayıt yapmaz (yalnızca değişiklikler kaydedilir). Gümüş kayda yazılır ama
+//     tek başına kayıt sebebi değildir: sürekli küçük oynadığı için çok kayıt oluşturuyordu.
 //     Böylece uygulama kapalıyken de fiyat geçmişi kesintisiz oluşur.
 //   • Her çalışmada ayarlar/kaydedici dokümanına "nabız" yazar (son çalışma + güncel fiyat).
 //     Uygulama bunu görünce kendi otomatik kaydını bırakır ve gümüş fiyatını buradan alır.
@@ -36,8 +37,6 @@ const KAYDEDICI_EPOSTA = 'kaydedici@kasa-9ed57.firebaseapp.com';
 
 const ALTIN_ANAHTARLARI = ['gram24s', 'gram24a', 'gram24_1g_s', 'gram24_1g_a', 'gram22s', 'gram22a',
     'ceyreks', 'ceyreka', 'yarims', 'yarima', 'atas', 'ataa'];
-const GUMUS_ANAHTARLARI = ['gumuss', 'gumusa'];
-const TUM_ANAHTARLAR = [...ALTIN_ANAHTARLARI, ...GUMUS_ANAHTARLARI];
 
 // "1.094,61" → 1094.61 (sayfa metni için)
 function metinSayi(s) {
@@ -344,7 +343,8 @@ async function calistir(env) {
     }
     if (son.status === 'rejected') hatalar.push(son.reason.message);
 
-    const degisti = !sonKayit || TUM_ANAHTARLAR.some(k => (Number(sonKayit[k]) || 0) !== (Number(fiyat[k]) || 0));
+    // Yalnızca altın fiyatlarındaki değişiklik yeni kayıt sebebidir (gümüş kayda eklenir ama tetiklemez)
+    const degisti = !sonKayit || ALTIN_ANAHTARLARI.some(k => (Number(sonKayit[k]) || 0) !== (Number(fiyat[k]) || 0));
     const writes = [];
     let kayit = null;
     if (degisti && son.status === 'fulfilled') {

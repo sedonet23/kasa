@@ -907,6 +907,8 @@
         .na-giris-satir { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
         .na-giris-satir input { flex: 1; min-width: 0; margin: 0; padding: 14px; font-size: 26px; font-weight: bold; text-align: center; border: 1px solid var(--accent-color); border-radius: 14px; background: var(--input-bg); color: var(--text-color); }
         .na-giris-birim { font-size: 15px; font-weight: bold; color: var(--text-muted); min-width: 44px; }
+        .na-kaynak-satir { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 2px 2px 2px; font-size: 13px; color: var(--text-muted); }
+        .na-kaynak-satir .kaynak-secim { max-width: 62%; }
         .na-kur-bilgi { font-size: 12px; color: var(--text-muted); margin: 2px 2px 6px; min-height: 15px; }
         .na-portfoy-btn { width: 100%; margin: 2px 0 8px; padding: 8px; border: 1px dashed var(--border); border-radius: 10px; background: transparent; color: var(--accent-color); font-size: 12px; font-weight: bold; cursor: pointer; font-family: inherit; }
         .na-sonuc-kutu { background: var(--card-bg); border: 1px solid var(--accent-color); border-radius: 16px; padding: 16px 18px; margin-top: 8px; }
@@ -1485,6 +1487,11 @@
                     <button class="na-mod-btn" id="naModVarlik" onclick="naModSec('varlik')">🪙 Elimde altın/döviz var</button>
                 </div>
                 <div class="na-aciklama" id="naAciklama"></div>
+                <div class="na-kaynak-satir">
+                    <span>Fiyat kaynağı</span>
+                    <select id="naKaynakSec" class="kaynak-secim" onchange="naKaynakSec(this.value)" aria-label="Fiyat kaynağı"></select>
+                </div>
+                <div class="na-kur-bilgi" id="naKaynakBilgi"></div>
 
                 <div id="naParaAlani">
                     <div class="na-chip-row" id="naParaBirimleri"></div>
@@ -2198,21 +2205,23 @@
                     kaynakVerisi = veri;
                     try { localStorage.setItem('kasam_kaynaklar', JSON.stringify(veri)); } catch (e) {}
                 }
+                kaynakYukleniyor = null; // çizimler "yükleniyor" yerine sonucu göstersin
                 kaynakListesiniCiz();
+                if (document.getElementById('pageHesap').classList.contains('active-page')) neAlirimHesapla();
             })();
             try { await kaynakYukleniyor; } finally { kaynakYukleniyor = null; }
         }
-        function kaynakSecenekleriniCiz() {
-            const secim = document.getElementById('kaynakSecimi');
+        // Kaynak seçenekleri (Yatırım'daki kart ve Ne Alırım ortak kullanır)
+        function kaynakSecenekHtml(sec) {
             const kaynaklar = (kaynakVerisi && kaynakVerisi.kaynaklar || []).filter(k => k.urunler && k.urunler.length);
-            const sec = seciliKaynak();
             const grup = (tur, baslik) => {
                 const liste = kaynaklar.filter(k => k.tur === tur);
                 return liste.length ? `<optgroup label="${baslik}">` + liste.map(k => `<option value="${esc(k.id)}" ${k.id === sec ? 'selected' : ''}>${esc(k.ad)}</option>`).join('') + '</optgroup>' : '';
             };
-            secim.innerHTML = kaynaklar.length
-                ? grup('piyasa', 'Kuyumcu / piyasa') + grup('banka', 'Bankalar (gram altın)')
-                : '<option>Harem</option>';
+            return grup('piyasa', 'Kuyumcu / piyasa') + grup('banka', 'Bankalar (gram altın)');
+        }
+        function kaynakSecenekleriniCiz() {
+            document.getElementById('kaynakSecimi').innerHTML = kaynakSecenekHtml(seciliKaynak()) || '<option>Harem</option>';
         }
         function kaynakListesiniCiz() {
             kaynakSecenekleriniCiz();
@@ -4049,10 +4058,10 @@
 
         // İki kaydın tüm fiyatları aynı mı (altın türleri + gümüş)
         function fiyatlarAyniMi(a, b) {
-            return !!a && !!b && FIYAT_ANAHTARLARI.every(k => (Number(a[k]) || 0) === (Number(b[k]) || 0));
+            return !!a && !!b && ALTIN_ANAHTARLARI.every(k => (Number(a[k]) || 0) === (Number(b[k]) || 0));
         }
 
-        // Yalnızca fiyatın değiştiği anlar kayıt sayılır: bir öncekiyle birebir aynı fiyatı
+        // Yalnızca altın fiyatının değiştiği anlar kayıt sayılır: bir öncekiyle birebir aynı fiyatı
         // taşıyan kayıt (ör. iki cihazın aynı anda kaydettiği ya da eski sürümlerden kalan
         // tekrarlar) listede, grafikte ve Excel'de gösterilmez; fiyatın ilk görüldüğü kayıt kalır.
         function fiyatGecmisiTekillestir(liste) {
@@ -4242,9 +4251,10 @@
         }
 
         // Fiyat değişikliği kontrolü: son kayıtla canlı fiyatı karşılaştırır,
-        // herhangi bir alanda değişiklik varsa yeni kayıt atar. Değişiklik yoksa kayıt yapmaz.
+        // altın fiyatlarından biri değiştiyse yeni kayıt atar. Değişiklik yoksa kayıt yapmaz.
+        // Gümüş kayda yazılır ama tek başına kayıt sebebi değildir (sürekli küçük oynadığı için).
         // canliFiyatlariYukle() her çalıştığında (20 sn'de bir) tetiklenir, yani sürekli kontrol edilir.
-        const FIYAT_ANAHTARLARI = ['gram24s','gram24a','gram24_1g_s','gram24_1g_a','gram22s','gram22a','ceyreks','ceyreka','yarims','yarima','atas','ataa','gumuss','gumusa'];
+        const ALTIN_ANAHTARLARI = ['gram24s','gram24a','gram24_1g_s','gram24_1g_a','gram22s','gram22a','ceyreks','ceyreka','yarims','yarima','atas','ataa'];
         function fiyatDegisimKontrolEt() {
             if (!fiyatGecmisiYuklendi) return; // gecmis yuklenmeden yazma
             if (!canliFiyatlar || !canliFiyatlar.gram24s) return; // henuz gecerli fiyat yoksa bekle
@@ -6195,11 +6205,61 @@
             ceyrek: 'Çeyrek', yarim: 'Yarım', ata: 'Tam', gumus: 'Gram Gümüş',
             dvz_USD: 'Dolar', dvz_EUR: 'Euro', dvz_GBP: 'Sterlin', dvz_SAR: 'Riyal'
         };
-        let naDurum = { sekme: 'neAlirim', mod: 'para', paraBirimi: 'TL', tutar: '', varlik: 'ceyrek', miktar: '', digerAcik: false };
+        let naDurum = { sekme: 'neAlirim', mod: 'para', paraBirimi: 'TL', tutar: '', varlik: 'ceyrek', miktar: '', digerAcik: false, kaynak: 'kasam', kaynakAd: '' };
         try { naDurum = Object.assign(naDurum, JSON.parse(localStorage.getItem('kasam_ne_alirim') || '{}')); } catch (e) {}
         function naDurumKaydet() { try { localStorage.setItem('kasam_ne_alirim', JSON.stringify(naDurum)); } catch (e) {} }
 
         function naIsim(t) { return NA_ISIM[t] || turBilgi(t).isim; }
+
+        // Fiyat kaynağı: 'kasam' uygulamanın kendi fiyatları (Ekeo); diğerleri "Diğer kaynaklar"dan
+        // (Harem, Kapalıçarşı, bankalar...). Döviz her zaman Döviz sayfasındaki kurla çevrilir.
+        const NA_KAYNAK_URUNU = { gram24: ['Gram Altın'], gram22: ['22 Ayar Bilezik'], ceyrek: ['Çeyrek Altın'], yarim: ['Yarım Altın'], ata: ['Tam Altın', 'Ata Altın'], gumus: ['Gram Gümüş'] };
+        function naKaynak() {
+            if (!naDurum.kaynak || naDurum.kaynak === 'kasam') return null;
+            return (kaynakVerisi && kaynakVerisi.kaynaklar || []).find(k => k.id === naDurum.kaynak && k.urunler && k.urunler.length) || null;
+        }
+        function naKaynakUrunu(t, k) {
+            for (const ad of (NA_KAYNAK_URUNU[t] || [])) { const u = k.urunler.find(x => x.ad === ad); if (u) return u; }
+            return null;
+        }
+        // Seçili kaynakta bu türün fiyatı var mı (döviz her zaman var)
+        function naKaynaktaVarMi(t) { const k = naKaynak(); return !k || dovizTuruMu(t) || !!naKaynakUrunu(t, k); }
+        // Alırken satış, bozdururken alış fiyatı; kaynakta yoksa 0
+        function naFiyat(t, alis) {
+            const k = naKaynak();
+            if (k && !dovizTuruMu(t)) { const u = naKaynakUrunu(t, k); return u ? (alis ? u.alis : u.satis) : 0; }
+            return alis ? turGuncelAlisFiyati(t) : turGuncelSatisFiyati(t);
+        }
+        function naKaynakSec(id) {
+            const ayni = naDurum.kaynak === id;
+            naDurum.kaynak = id || 'kasam';
+            const k = naKaynak();
+            naDurum.kaynakAd = k ? k.ad : (ayni ? naDurum.kaynakAd : '');
+            naDurumKaydet();
+            if (naDurum.kaynak !== 'kasam') kaynaklariYukle();
+            neAlirimHesapla();
+        }
+        function naKaynakCiz() {
+            const secim = document.getElementById('naKaynakSec');
+            const k = naKaynak();
+            let html = `<option value="kasam" ${naDurum.kaynak === 'kasam' ? 'selected' : ''}>Kasam (Ekeo)</option>` + kaynakSecenekHtml(naDurum.kaynak);
+            // Kaynak verisi henüz gelmediyse seçimi kaybetmemek için adıyla göster
+            if (naDurum.kaynak !== 'kasam' && !k) html += `<option value="${esc(naDurum.kaynak)}" selected>${esc(naDurum.kaynakAd || naDurum.kaynak)}</option>`;
+            secim.innerHTML = html;
+            const bilgi = document.getElementById('naKaynakBilgi');
+            if (naDurum.kaynak === 'kasam') { bilgi.innerText = ''; return; }
+            const ad = naDurum.kaynakAd || 'Kaynak';
+            if (!k) {
+                bilgi.innerText = kaynakYukleniyor ? `${ad} fiyatları yükleniyor…` : `${ad} fiyatları alınamadı; Kasam fiyatlarıyla hesaplanıyor.`;
+                return;
+            }
+            naDurum.kaynakAd = k.ad;
+            const zaman = kaynakVerisi.zaman ? new Date(kaynakVerisi.zaman) : null;
+            const eski = zaman && Date.now() - zaman.getTime() > 30 * 60000;
+            const eksik = NA_ALTIN.concat('gumus').some(t => !naKaynakUrunu(t, k));
+            bilgi.innerText = `${k.ad}${zaman ? ' · ' + (eski ? zaman.toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : saatMetni(zaman)) : ''} · doviz.com`
+                + (eksik ? ' · bu kaynağın vermediği ürünler listede yok' : '');
+        }
 
         // "Diğer": Dolar, Euro, Sterlin, Riyal dışındaki tüm dövizler (kuru olanlar, ada göre)
         const NA_ANA_DOVIZ = ['USD', 'EUR', 'GBP', 'SAR'];
@@ -6277,6 +6337,8 @@
             document.getElementById('naMiktar').value = naDurum.miktar || '';
             hesapSekmeSec(naDurum.sekme === 'makine' ? 'makine' : 'neAlirim');
             naModSec(naDurum.mod);
+            // Kaynak listesi seçim kutusu için yüklenir (2 dk içinde yüklendiyse yeniden istenmez)
+            kaynaklariYukle();
             // Cihazda hiç kur yoksa yükle (döviz satırları ve yabancı parayla hesap için)
             if (!dovizListesi.length) dovizFiyatlariniYukle().then(() => neAlirimHesapla()).catch(() => {});
         }
@@ -6326,7 +6388,7 @@
 
         // Verilen TL ile bir türden kaç tane alınır ve ne artar
         function naKalemHesapla(t, tl) {
-            const birimFiyat = turGuncelSatisFiyati(t);
+            const birimFiyat = naFiyat(t, false);
             if (!(birimFiyat > 0)) return { t, birimFiyat: 0, miktar: 0, artan: 0, gram: 0 };
             const oran = tl / birimFiyat;
             const miktar = naTaneMi(t) ? Math.floor(oran + 1e-9) : Math.floor(oran * 100 + 1e-9) / 100;
@@ -6342,6 +6404,8 @@
             if (!panel) return;
             let tl = 0, baslik = '', tutar = 0, kur = 0, miktar = 0;
             const kurEl = document.getElementById('naKurBilgi');
+            naKaynakCiz();
+            const kaynak = naKaynak();
 
             if (naDurum.mod === 'para') {
                 tutar = naSayiOku(document.getElementById('naTutar').value);
@@ -6365,11 +6429,15 @@
                 miktar = naSayiOku(document.getElementById('naMiktar').value);
                 naDurum.miktar = document.getElementById('naMiktar').value;
                 document.getElementById('naMiktarBirim').innerText = naBirim(t);
-                const alis = turGuncelAlisFiyati(t);
+                // Seçili kaynak bu varlığı vermiyorsa bozdurma değeri Kasam fiyatıyla (yazılır)
+                let alis = naFiyat(t, true);
+                const kasamFiyatiyla = !(alis > 0) && !!kaynak;
+                if (kasamFiyatiyla) alis = turGuncelAlisFiyati(t);
                 tl = miktar * alis;
                 document.getElementById('naBozdurmaDeger').innerText = naParaMetni(tl);
                 document.getElementById('naBozdurmaAlt').innerText = alis > 0
                     ? (t === 'gram24_1g' && miktar > 0 ? `${naMiktarMetni(t, miktar, 4)} · ` : '') + `alış fiyatıyla · birim ${fiyatMetni(alis)}`
+                        + (kasamFiyatiyla ? ` · ${kaynak.ad} bu ürünü vermiyor, Kasam fiyatı` : '')
                     : 'Bu varlığın alış fiyatı henüz yok';
                 // Portföyde varsa tek dokunuşla miktarı getir
                 const net = (netPozisyonlariHesapla()[t] || {}).net || 0;
@@ -6385,7 +6453,7 @@
             const listeCiz = (turler, elId) => {
                 const el = document.getElementById(elId);
                 // Yabancı parayla hesaplarken aynı dövizi "alınabilecekler"de gösterme
-                const kalemler = turler.filter(t => !(naDurum.mod === 'para' && t === DOVIZ_ON_EK + naDurum.paraBirimi)).map(t => naKalemHesapla(t, tl));
+                const kalemler = turler.filter(t => !(naDurum.mod === 'para' && t === DOVIZ_ON_EK + naDurum.paraBirimi) && naKaynaktaVarMi(t)).map(t => naKalemHesapla(t, tl));
                 if (!(tl > 0)) {
                     el.innerHTML = `<div style="text-align:center; color:var(--text-muted); font-size:13px; padding:14px;">${naDurum.mod === 'para' ? 'Tutar girin.' : 'Miktar girin.'}</div>`;
                     return kalemler;
@@ -6416,7 +6484,7 @@
             digerListe.style.display = naDurum.digerAcik ? 'flex' : 'none';
             if (naDurum.digerAcik) listeCiz(digerKodlar, 'naDigerDovizListe');
 
-            naSonSonuc = { baslik, tl, kalemler: altinKalemleri.concat(digerKalemleri), mod: naDurum.mod, tutar, paraBirimi: naDurum.paraBirimi, kur, varlik: naDurum.varlik, miktar };
+            naSonSonuc = { baslik, tl, kalemler: altinKalemleri.concat(digerKalemleri), mod: naDurum.mod, tutar, paraBirimi: naDurum.paraBirimi, kur, varlik: naDurum.varlik, miktar, kaynakAd: kaynak ? kaynak.ad : '' };
         }
 
         // Ne Alırım sonucu da fiyatlarla aynı tasarımda görsel olarak paylaşılır
@@ -6550,10 +6618,13 @@
 
         function pgNeAlirimIcerik() {
             const s = naSonSonuc || { tl: 0, kalemler: [] };
+            // Başka kaynağın fiyatı seçildiyse altın/gümüşte dönem değişimi gösterilmez
+            // (geçmiş yalnızca Kasam fiyatlarından tutulur); döviz değişimi kalır
+            const degisimi = (t, alis) => s.kaynakAd && !dovizTuruMu(t) ? null : pgDegisim(t, alis);
             let ozet;
             if (s.mod === 'varlik') {
                 // Bozdurulan varlığın değeri seçilen döneme göre ne kadar değişti
-                const yuzde = pgDegisim(s.varlik, true);
+                const yuzde = degisimi(s.varlik, true);
                 const satirlar = [{ metin: `${naMiktarMetni(s.varlik, s.miktar, 4)} ${pgIsim(s.varlik)} · alış fiyatıyla`, renk: 'soluk' }];
                 if (yuzde !== null && Math.abs(yuzde) >= 0.005) {
                     const eski = s.tl / (1 + yuzde / 100);
@@ -6568,7 +6639,7 @@
             const satir = k => {
                 const ust = `${naSayiYaz(k.miktar, naTaneMi(k.t) ? 0 : 2)} ${k.t === 'gram24_1g' ? 'adet' : naBirim(k.t)}`;
                 const gram = k.t === 'gram24_1g' ? `${naSayiYaz(k.gram, 2)} gram` : '';
-                const yuzde = pgDegisim(k.t);
+                const yuzde = degisimi(k.t);
                 const ayrinti = pgParca(`birim ${fiyatMetni(k.birimFiyat)}${k.artan >= 0.01 ? ' · ' + naParaMetni(k.artan) + ' artar' : ''}`);
                 const alt = ayrinti.concat(pgDegisimParcasi(yuzde, ' · '));
                 return {
@@ -6587,7 +6658,7 @@
                     { satirlar: alinabilir.filter(k => NA_ALTIN.includes(k.t)).map(satir) },
                     { baslik: 'DÖVİZ VE GÜMÜŞ', satirlar: alinabilir.filter(k => !NA_ALTIN.includes(k.t)).map(satir) }
                 ],
-                dipnot: pgDonemDipnotu() + ' · Güncel satış fiyatlarıyla',
+                dipnot: (s.kaynakAd ? `Fiyatlar: ${s.kaynakAd} (doviz.com) · ` : '') + pgDonemDipnotu() + ' · Güncel satış fiyatlarıyla',
                 bos: 'Bu tutar hiçbir kaleme yetmiyor'
             };
         }
@@ -7164,7 +7235,10 @@
             setTimeout(() => guncellemeDenetle(false), 4000);
             kaynakListesiniCiz();
             if (kaynakPaneliAcikMi()) kaynakPaneliAcKapat(true);
-            setInterval(() => { if (kaynakPaneliAcikMi() && !document.hidden) kaynaklariYukle(); }, 120000);
+            setInterval(() => {
+                const neAlirimda = document.getElementById('pageHesap').classList.contains('active-page') && naDurum.kaynak !== 'kasam';
+                if ((kaynakPaneliAcikMi() || neAlirimda) && !document.hidden) kaynaklariYukle();
+            }, 120000);
         }
         async function varlikGecmisiniSil(zaman) {
             if (!confirm("Bu geçmiş kaydını silmek istediğinize emin misiniz?")) return;
