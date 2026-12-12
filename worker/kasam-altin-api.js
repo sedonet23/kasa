@@ -9,16 +9,18 @@
 // sabahı sunucumuzun isteklerini reddetmeye başladı (HTTP 403). İzinleri olmadan devam
 // edilmez; bu kod ekeo'ya hiç istek atmaz.
 //
-// Artık fiyatlar Harem'in herkese açık doviz.com sayfasındaki gram altın SATIŞ fiyatından
-// hesaplanır:
-//     ürün fiyatı = Harem gram satış × Elazığ katsayısı, 10 liraya (çeyrek 5 liraya) yuvarlanır
-// Katsayıları kendimiz çıkardık: ekeo'nun 10 Aralık 2026 18:04'teki fiyatlarının, aynı anda
-// (20 saniye arayla) alınan Harem gram satış fiyatına oranı. 11 Aralık'taki ekeo fiyatlarıyla
-// denendi; ortalama sapma yaklaşık %0,2. Bu yüzden fiyatlar TAHMİNİDİR ve uygulamada öyle
-// yazar.
+// Artık fiyatlar doviz.com'daki herkese açık SERBEST PİYASA gram altın satış fiyatından hesaplanır:
+//     ürün fiyatı = serbest piyasa gram satış × Elazığ katsayısı, 10 liraya (çeyrek 5 liraya) yuvarlanır
+// Serbest piyasa gramı ons ve dolardan gelen spot fiyata yakındır. İlk sürümde Harem kullanılıyordu;
+// ama Harem'in satış fiyatı hafta sonu şişiyor (12.12.2026 cumartesi: Harem 6.316, serbest 6.125)
+// ve tahmin %1'den fazla kayıyordu. Katsayıları kendimiz çıkardık: ekeo'nun üç andaki fiyatlarının
+// (10.12 18:04, 11.12 ~09:15, 12.12 09:05) aynı andaki serbest piyasa gram satışına oranlarının
+// ortalaması. Bu üç anda ortalama en büyük sapma %0,42 (Harem tabanıyla %0,97). Fiyatlar TAHMİNİDİR
+// ve uygulamada öyle yazar.
 //
 // Katsayılar Firebase'deki ayarlar/katsayilar belgesinden okunur; yönetici uygulamadaki
 // Menü → Fiyat katsayıları sayfasından değiştirir (kodu yeniden yapıştırmak gerekmez).
+// Belgedeki katsayılar yalnızca taban "serbest" ise kullanılır (eski Harem tabanlı kayıt yok sayılır).
 // Belge yoksa ya da okunamazsa aşağıdaki VARSAYILAN_KATSAYILAR kullanılır.
 //
 // Kurulum: Cloudflare → Workers & Pages → kasam-altin-api → Edit code → eski kodun tamamını
@@ -29,19 +31,20 @@
 //     katsayilar, katsayiKaynagi ('yonetici' | 'varsayilan'), katsayiZamani }
 // =====================================================================
 
-const HAREM_SAYFASI = 'https://altin.doviz.com/harem';
+const SERBEST_SAYFASI = 'https://altin.doviz.com/';
+const TABAN = 'serbest';
 // Herkesin okuyabildiği katsayı belgesi (Firebase web anahtarı uygulamada da açık; gizli değildir)
 const KATSAYI_BELGESI = 'https://firestore.googleapis.com/v1/projects/kasa-9ed57/databases/(default)/documents/ayarlar/katsayilar?key=AIzaSyCOKlF_wG8VMqTYrh8uxJz9npbZy6qgt2c';
 
-// Harem gram altın satış fiyatıyla çarpılır (10 Aralık 2026 18:04, Harem gram satış 6.200,20).
+// Serbest piyasa gram altın satış fiyatıyla çarpılır (üç andaki ekeo fiyatlarının ortalama oranı).
 // Uygulamadaki yönetici sayfasında da aynı değerler "varsayılan" olarak durur.
 const VARSAYILAN_KATSAYILAR = {
-    gram24a: 0.98706, gram24s: 0.99997,         // 24 Ayar Has
-    gram24_1g_a: 0.99029, gram24_1g_s: 1.03868, // 24 Ayar 1 Gram
-    gram22a: 0.89836, gram22s: 0.98868,         // 22 Ayar
-    ceyreka: 1.61124, ceyreks: 1.69188,         // Çeyrek
-    yarima: 3.22248, yarims: 3.38376,           // Yarım
-    ataa: 6.5643, atas: 6.80623                 // Tam
+    gram24a: 1.00185, gram24s: 1.01328,         // 24 Ayar Has
+    gram24_1g_a: 1.00239, gram24_1g_s: 1.05137, // 24 Ayar 1 Gram
+    gram22a: 0.91124, gram22s: 1.00185,         // 22 Ayar
+    ceyreka: 1.62875, ceyreks: 1.71038,         // Çeyrek
+    yarima: 3.25751, yarims: 3.42077,           // Yarım
+    ataa: 6.64997, atas: 6.89485                 // Tam
 };
 
 // Yuvarlama adımı (lira); burada olmayanlar 10 liraya yuvarlanır
@@ -74,7 +77,7 @@ function duzMetin(html) {
         .replace(/\s+/g, ' ');
 }
 
-// Tablo satırı düz metne çevrilince: "Gram Altın 12:29 6.125,08 6.199,61 %0,21"
+// Tablo satırı düz metne çevrilince: "Gram Altın 12:29 6.123,95 6.125,00 %0,21"
 function gramAltinSatiri(html) {
     const kalip = new RegExp('^Gram Altın\\s+(?:(\\d{1,2}:\\d{2})\\s+)?' + SAYI + '\\s+' + SAYI);
     for (const parca of String(html).split(/<tr\b[^>]*>/i).slice(1)) {
@@ -104,6 +107,8 @@ async function katsayilariGetir() {
         if (r.status === 404) return (sonKatsayilar = { katsayilar: { ...VARSAYILAN_KATSAYILAR }, kaynak: 'varsayilan', zaman: null });
         if (!r.ok) throw new Error('HTTP ' + r.status);
         const d = await r.json();
+        const taban = d.fields && d.fields.taban && d.fields.taban.stringValue;
+        if (taban !== TABAN) return (sonKatsayilar = { katsayilar: { ...VARSAYILAN_KATSAYILAR }, kaynak: 'varsayilan', zaman: null });
         const alanlar = (d.fields && d.fields.katsayilar && d.fields.katsayilar.mapValue && d.fields.katsayilar.mapValue.fields) || {};
         const katsayilar = { ...VARSAYILAN_KATSAYILAR };
         let gecerli = 0;
@@ -120,15 +125,15 @@ async function katsayilariGetir() {
 
 async function fiyatlariHesapla() {
     const [r, k] = await Promise.all([
-        fetch(HAREM_SAYFASI, { headers: { 'User-Agent': 'Mozilla/5.0', 'Accept': 'text/html' }, signal: AbortSignal.timeout(12000) }),
+        fetch(SERBEST_SAYFASI, { headers: { 'User-Agent': 'Mozilla/5.0', 'Accept': 'text/html' }, signal: AbortSignal.timeout(12000) }),
         katsayilariGetir()
     ]);
     if (!r.ok) throw new Error('doviz.com HTTP ' + r.status);
     const gram = gramAltinSatiri(await r.text());
-    if (!gram || !(gram.satis > 1000 && gram.satis < 100000)) throw new Error('Harem gram altın fiyatı sayfada bulunamadı');
+    if (!gram || !(gram.satis > 1000 && gram.satis < 100000)) throw new Error('gram altın fiyatı sayfada bulunamadı');
     const sonuc = {
-        altinKaynak: 'harem-elazig-tahmini',
-        altinKaynakAdi: 'Elazığ tahmini (Harem)',
+        altinKaynak: 'serbest-elazig-tahmini',
+        altinKaynakAdi: 'Elazığ tahmini (serbest piyasa)',
         bazFiyat: gram.satis,
         guncellemeZamani: fiyatZamani(gram.saat, new Date()),
         katsayilar: k.katsayilar,
@@ -159,7 +164,7 @@ export default {
             return jsonYanit(govde);
         } catch (e) {
             if (onbellek && Date.now() - onbellek.alindi < ESKI_SONUC_MS) return jsonYanit(onbellek.govde);
-            return jsonYanit(JSON.stringify({ hata: 'Harem: ' + (e && e.message || String(e)) }), 502);
+            return jsonYanit(JSON.stringify({ hata: 'Serbest piyasa: ' + (e && e.message || String(e)) }), 502);
         }
     }
 };

@@ -42,7 +42,7 @@ async function duzMetinAl(url, zamanAsimiMs, maxUzunluk) {
 }
 
 // ============================================================
-// ALTIN — kasam-altin-api worker (Harem gram fiyatından Elazığ tahmini; bkz. worker/kasam-altin-api.js)
+// ALTIN — kasam-altin-api worker (serbest piyasa gram fiyatından Elazığ tahmini; bkz. worker/kasam-altin-api.js)
 // ============================================================
 async function altinGetir() {
     const r = await fetch('https://kasam-altin-api.sedonet23.workers.dev/', { signal: AbortSignal.timeout(15000) });

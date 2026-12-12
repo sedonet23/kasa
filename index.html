@@ -1787,7 +1787,7 @@
     <div id="katsayiModal" class="modal" style="max-width: 460px; width: 94%; max-height: 86vh; overflow-y: auto;">
         <h3 style="margin: 0 0 4px; font-size: 17px;">⚖️ Elazığ fiyat katsayıları</h3>
         <div id="katsayiBaz" class="katsayi-baz"></div>
-        <div class="katsayi-not">Fiyat = Harem gram satış × katsayı (10 liraya, çeyrek 5 liraya yuvarlanır). Elazığ Altın uygulamasındaki güncel fiyatları yaz; katsayılar şu anki Harem fiyatına göre hesaplanır.</div>
+        <div class="katsayi-not">Fiyat = serbest piyasa gram satış × katsayı (10 liraya, çeyrek 5 liraya yuvarlanır). Elazığ Altın uygulamasındaki güncel fiyatları yaz; katsayılar şu anki serbest piyasa fiyatına göre hesaplanır.</div>
         <div class="na-mod-satir katsayi-mod">
             <button class="na-mod-btn aktif" id="katsayiModFiyat" onclick="katsayiModSec('fiyat')">Fiyatla gir</button>
             <button class="na-mod-btn" id="katsayiModKatsayi" onclick="katsayiModSec('katsayi')">Katsayıyla gir</button>
@@ -2291,13 +2291,14 @@
         }
 
         // ===== FİYAT KATSAYILARI (yalnızca yönetici) =====
-        // Altın fiyatları = Harem gram satış × katsayı (worker/kasam-altin-api.js). Katsayılar Firebase'de
+        // Altın fiyatları = serbest piyasa gram satış × katsayı (worker/kasam-altin-api.js). Katsayılar Firebase'de
         // ayarlar/katsayilar belgesinde durur; Worker her hesapta oradan okur.
         const KATSAYI_URUNLERI = [['gram24', '24 Ayar Has', 'gram24a', 'gram24s'], ['gram24_1g', '24 Ayar 1 Gram', 'gram24_1g_a', 'gram24_1g_s'],
             ['gram22', '22 Ayar', 'gram22a', 'gram22s'], ['ceyrek', 'Çeyrek', 'ceyreka', 'ceyreks'], ['yarim', 'Yarım', 'yarima', 'yarims'], ['ata', 'Tam', 'ataa', 'atas']];
-        // Worker'daki VARSAYILAN_KATSAYILAR ile aynı (10.12.2026 18:04 ekeo fiyatları / Harem gram satış)
-        const VARSAYILAN_KATSAYILAR = { gram24a: 0.98706, gram24s: 0.99997, gram24_1g_a: 0.99029, gram24_1g_s: 1.03868, gram22a: 0.89836, gram22s: 0.98868,
-            ceyreka: 1.61124, ceyreks: 1.69188, yarima: 3.22248, yarims: 3.38376, ataa: 6.5643, atas: 6.80623 };
+        // Worker'daki VARSAYILAN_KATSAYILAR ile aynı (ekeo'nun üç andaki fiyatı / serbest piyasa gram satış)
+        const KATSAYI_TABANI = 'serbest';
+        const VARSAYILAN_KATSAYILAR = { gram24a: 1.00185, gram24s: 1.01328, gram24_1g_a: 1.00239, gram24_1g_s: 1.05137, gram22a: 0.91124, gram22s: 1.00185,
+            ceyreka: 1.62875, ceyreks: 1.71038, yarima: 3.25751, yarims: 3.42077, ataa: 6.64997, atas: 6.89485 };
         let katsayiDurumu = { mod: 'fiyat', baz: 0, bazMetni: '', k: { ...VARSAYILAN_KATSAYILAR } };
         // Worker'daki YUVARLAMA ile aynı: çeyrek 5, diğerleri 10 liraya
         const KATSAYI_YUVARLAMA = { ceyreka: 5, ceyreks: 5 };
@@ -2311,19 +2312,21 @@
             document.getElementById('katsayiModal').style.display = 'block';
             durumEl.innerText = 'Yükleniyor…';
             document.getElementById('katsayiTablo').innerHTML = '';
-            // Baz: altın Worker'ının kullandığı Harem gram satışı; yoksa Diğer kaynaklar'daki Harem
+            // Baz: altın Worker'ının kullandığı serbest piyasa gram satışı; yoksa Diğer kaynaklar'daki serbest piyasa
             const w = window.sonAltinVerisi;
-            let baz = w && w.bazFiyat > 0 ? w.bazFiyat : 0, zaman = w && w.guncellemeZamani;
+            let baz = w && w.bazFiyat > 0 && /^serbest/.test(w.altinKaynak || '') ? w.bazFiyat : 0, zaman = baz ? w.guncellemeZamani : null;
             if (!baz) {
                 await kaynaklariYukle();
-                const harem = (kaynakVerisi && kaynakVerisi.kaynaklar || []).find(k => k.id === 'harem');
-                const gram = harem && harem.urunler.find(u => u.ad === 'Gram Altın');
+                const serbest = (kaynakVerisi && kaynakVerisi.kaynaklar || []).find(k => k.id === 'serbest');
+                const gram = serbest && serbest.urunler.find(u => u.ad === 'Gram Altın');
                 if (gram) { baz = gram.satis; zaman = kaynakVerisi.zaman; }
             }
             let k = { ...VARSAYILAN_KATSAYILAR }, bilgi = 'Şu an varsayılan katsayılar kullanılıyor.';
             try {
                 const belge = await db.collection('ayarlar').doc('katsayilar').get();
-                if (belge.exists && belge.data().katsayilar) {
+                if (belge.exists && belge.data().katsayilar && belge.data().taban !== KATSAYI_TABANI) {
+                    bilgi = 'Kayıtlı katsayılar eski tabana (Harem) göreydi; serbest piyasaya göre varsayılanlar gösteriliyor. Kaydet\'e basınca yeni tabana göre kaydedilir.';
+                } else if (belge.exists && belge.data().katsayilar) {
                     Object.assign(k, belge.data().katsayilar);
                     const z = belge.data().zaman ? new Date(belge.data().zaman) : null;
                     bilgi = 'Son değişiklik: ' + (z ? z.toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
@@ -2334,8 +2337,8 @@
             }
             katsayiDurumu = { mod: katsayiDurumu.mod, baz, bazMetni: zaman ? saatMetni(new Date(zaman)) : '', k };
             document.getElementById('katsayiBaz').innerText = baz > 0
-                ? `Harem gram satış: ₺${baz.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${katsayiDurumu.bazMetni ? ' (' + katsayiDurumu.bazMetni + ')' : ''}`
-                : 'Harem fiyatı alınamadı; yalnızca katsayıyla girilebilir.';
+                ? `Serbest piyasa gram satış: ₺${baz.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${katsayiDurumu.bazMetni ? ' (' + katsayiDurumu.bazMetni + ')' : ''}`
+                : 'Serbest piyasa fiyatı alınamadı; yalnızca katsayıyla girilebilir.';
             if (!(baz > 0)) katsayiDurumu.mod = 'katsayi';
             durumEl.innerText = bilgi;
             katsayiCiz();
@@ -2404,6 +2407,7 @@
             try {
                 await db.collection('ayarlar').doc('katsayilar').set({
                     katsayilar: k,
+                    taban: KATSAYI_TABANI,
                     bazFiyat: katsayiDurumu.baz || null,
                     zaman: new Date().toISOString(),
                     guncelleyen: (firebase.auth().currentUser && firebase.auth().currentUser.email) || ''
@@ -3189,7 +3193,7 @@
                 return f;
             };
 
-            // 1. KADEME: Worker (Harem'in gram fiyatından Elazığ tahmini; ekeo 11.12.2026'da erişimi kapattı)
+            // 1. KADEME: Worker (serbest piyasa gram fiyatından Elazığ tahmini; ekeo 11.12.2026'da erişimi kapattı)
             let veriZamani = null;
             let tahminiFiyat = false;
             try {
@@ -3245,7 +3249,11 @@
             const simdi = new Date();
             // Yenileme saati değil, verinin kendi saati gösterilir.
             const veriAni = veriZamani ? new Date(veriZamani) : simdi;
-            const zaman = veriAni.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+            // Fiyat bugünden değilse (ör. hafta sonu piyasa kapalıyken) tarihiyle yazılır
+            const bugunMu = veriAni.toDateString() === simdi.toDateString();
+            const zaman = bugunMu
+                ? veriAni.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
+                : veriAni.toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
             const updateEl = document.getElementById("updateTime");
             if (updateEl) {
                 if (basarili) {

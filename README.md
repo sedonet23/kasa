@@ -21,7 +21,7 @@ ve ortak fiyat geçmişinden kayıt silebilir.
 
 ## Elazığ fiyat katsayıları
 
-Altın fiyatları = Harem gram satış × katsayı (10 liraya yuvarlanır). Katsayılar Firestore'daki
+Altın fiyatları = serbest piyasa gram satış × katsayı (10 liraya, çeyrek 5 liraya yuvarlanır). Katsayılar Firestore'daki
 `ayarlar/katsayilar` belgesindedir; yönetici uygulamada **Menü → Fiyat katsayıları** sayfasından
 Elazığ fiyatlarını yazarak ya da katsayıyı doğrudan girerek değiştirir. `kasam-altin-api` her hesapta
 belgeyi okur; belge yoksa koddaki varsayılan katsayıları kullanır. Bu sayfanın çalışması için
@@ -31,7 +31,7 @@ belgeyi okur; belge yoksa koddaki varsayılan katsayıları kullanır. Bu sayfan
 
 | Veri | Kaynak |
 |---|---|
-| Altın | `kasam-altin-api` worker: Harem gram fiyatından Elazığ tahmini (kod: `worker/kasam-altin-api.js`; ekeo 11.12.2026'da erişimi kapattı) |
+| Altın | `kasam-altin-api` worker: serbest piyasa gram fiyatından Elazığ tahmini (kod: `worker/kasam-altin-api.js`; ekeo 11.12.2026'da erişimi kapattı) |
 | Döviz, BIST, Brent, Ons | `kasam-piyasa` worker (doviz.com) |
 | Gram gümüş | `kasam-kaydedici` worker → yoksa `veri/kasam-veri.json` |
 | Yedek veri | `veri/kasam-veri.json` (GitHub Actions, `scripts/veri-cek.js`) |
