@@ -388,7 +388,7 @@
   "gumuss": 77.63,
   "gumusKaynak": "Harem (altin.doviz.com)",
   "kaynaklar": {
-    "zaman": "2026-12-12T08:14:38.313Z",
+    "zaman": "2026-12-13T00:11:27.025Z",
     "site": "doviz.com",
     "kaynaklar": [
       {
@@ -661,8 +661,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6003.79,
-            "satis": 6198.77
+            "alis": 6003.41,
+            "satis": 6198.5
           }
         ]
       },
@@ -757,8 +757,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 6062.45,
-            "satis": 6125.48
+            "alis": 6068.87,
+            "satis": 6131.84
           }
         ]
       },
@@ -769,8 +769,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 5216.44,
-            "satis": 6223.42
+            "alis": 5216.2,
+            "satis": 6223.16
           }
         ]
       },
@@ -805,8 +805,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 5901.35,
-            "satis": 6315.56
+            "alis": 5898.52,
+            "satis": 6312.79
           }
         ]
       },
@@ -853,8 +853,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 5966.89,
-            "satis": 6601.6
+            "alis": 5973.84,
+            "satis": 6607.92
           }
         ]
       },
@@ -865,8 +865,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 5879.21,
-            "satis": 6358.13
+            "alis": 5893.67,
+            "satis": 6354.98
           }
         ]
       },
@@ -889,8 +889,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 5778.39,
-            "satis": 6351.28
+            "alis": 5782.87,
+            "satis": 6359.75
           }
         ]
       },
@@ -925,8 +925,8 @@
         "urunler": [
           {
             "ad": "Gram Altın",
-            "alis": 5721.85,
-            "satis": 7049.07
+            "alis": 5728.22,
+            "satis": 7056.11
           }
         ]
       },
@@ -1016,37 +1016,37 @@
       }
     ]
   },
-  "guncellemeZamani": "2026-12-12T08:14:38.522Z",
-  "gram24a": 6250,
-  "gram24s": 6310,
-  "gram24_1g_a": 6250,
-  "gram24_1g_s": 6560,
-  "gram22a": 5680,
-  "gram22s": 6240,
-  "ceyreka": 10155,
-  "ceyreks": 10660,
-  "yarima": 20280,
-  "yarims": 21300,
-  "ataa": 41470,
-  "atas": 42990,
-  "altinKaynak": "harem-elazig-tahmini",
-  "altinZamani": "2026-12-11T20:38:00.000Z",
-  "altinKaynakAdi": "Elazığ tahmini (Harem)",
-  "bazFiyat": 6315.98,
+  "guncellemeZamani": "2026-12-13T00:11:27.027Z",
+  "gram24a": 6140,
+  "gram24s": 6210,
+  "gram24_1g_a": 6140,
+  "gram24_1g_s": 6440,
+  "gram22a": 5580,
+  "gram22s": 6140,
+  "ceyreka": 9975,
+  "ceyreks": 10475,
+  "yarima": 19950,
+  "yarims": 20950,
+  "ataa": 40730,
+  "atas": 42230,
+  "altinKaynak": "serbest-elazig-tahmini",
+  "altinZamani": "2026-12-12T20:59:00.000Z",
+  "altinKaynakAdi": "Elazığ tahmini (serbest piyasa)",
+  "bazFiyat": 6125,
   "katsayilar": {
-    "gram24a": 0.99,
-    "gram24s": 0.999,
-    "gram24_1g_a": 0.989,
-    "gram24_1g_s": 1.038,
-    "gram22a": 0.89949,
-    "gram22s": 0.988,
-    "ceyreka": 1.6078,
-    "ceyreks": 1.688,
-    "yarima": 3.211,
-    "yarims": 3.372,
-    "ataa": 6.566,
-    "atas": 6.807
+    "gram24a": 1.00185,
+    "gram24s": 1.01328,
+    "gram24_1g_a": 1.00239,
+    "gram24_1g_s": 1.05137,
+    "gram22a": 0.91124,
+    "gram22s": 1.00185,
+    "ceyreka": 1.62875,
+    "ceyreks": 1.71038,
+    "yarima": 3.25751,
+    "yarims": 3.42077,
+    "ataa": 6.64997,
+    "atas": 6.89485
   },
-  "katsayiKaynagi": "yonetici",
-  "katsayiZamani": "2026-12-11T13:37:41.751Z"
+  "katsayiKaynagi": "varsayilan",
+  "katsayiZamani": null
 }
